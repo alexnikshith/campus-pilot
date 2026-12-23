@@ -270,7 +270,7 @@ export const StudyPlanPage: React.FC = () => {
                   type="button"
                   onClick={() => setSubjectFilter('all')}
                   className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors ${
-                    subjectFilter === 'all' ? 'bg-brand-500 text-white' : 'bg-slate-800 text-slate-400 hover:text-white'
+                    subjectFilter === 'all' ? 'bg-brand-400 text-slate-950 font-semibold' : 'bg-slate-800 text-slate-400 hover:text-white'
                   }`}
                 >
                   All
@@ -281,7 +281,7 @@ export const StudyPlanPage: React.FC = () => {
                     type="button"
                     onClick={() => setSubjectFilter(subj)}
                     className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors ${
-                      subjectFilter === subj ? 'bg-brand-500 text-white' : 'bg-slate-800 text-slate-400 hover:text-white'
+                      subjectFilter === subj ? 'bg-brand-400 text-slate-950 font-semibold' : 'bg-slate-800 text-slate-400 hover:text-white'
                     }`}
                   >
                     {subj}

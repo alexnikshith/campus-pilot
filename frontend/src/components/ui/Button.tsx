@@ -30,17 +30,17 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
     const variants = {
       primary:
-        'bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 text-white shadow-lg shadow-brand-500/25 focus:ring-brand-500 active:scale-[0.98]',
+        'bg-gradient-to-r from-brand-400 to-brand-500 hover:from-brand-300 hover:to-brand-400 text-slate-950 font-semibold shadow-lg shadow-brand-500/20 focus:ring-brand-400 active:scale-[0.98]',
       secondary:
-        'bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700/60 focus:ring-slate-600 active:scale-[0.98]',
+        'bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700/80 focus:ring-brand-500/50 active:scale-[0.98]',
       outline:
-        'border border-slate-700 hover:border-slate-600 hover:bg-slate-800/60 text-slate-200 focus:ring-slate-600 active:scale-[0.98]',
+        'border border-slate-700 hover:border-brand-500/60 hover:bg-slate-800/70 text-slate-200 focus:ring-brand-500/50 active:scale-[0.98]',
       ghost:
-        'hover:bg-slate-800/70 text-slate-300 hover:text-white focus:ring-slate-700',
+        'hover:bg-slate-800/70 text-slate-300 hover:text-brand-400 focus:ring-slate-700',
       danger:
         'bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-600/20 focus:ring-rose-500 active:scale-[0.98]',
       success:
-        'bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20 focus:ring-emerald-500 active:scale-[0.98]',
+        'bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold shadow-lg shadow-emerald-500/20 focus:ring-emerald-400 active:scale-[0.98]',
     };
 
     const sizes = {

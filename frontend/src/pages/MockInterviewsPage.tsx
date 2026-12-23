@@ -116,7 +116,7 @@ export const MockInterviewsPage: React.FC = () => {
                 type="button"
                 onClick={() => setCategory(c)}
                 className={`px-2.5 py-1 rounded-lg text-xs font-medium ${
-                  category === c ? 'bg-brand-500 text-white' : 'bg-slate-800 text-slate-400 hover:text-white'
+                  category === c ? 'bg-brand-400 text-slate-950 font-semibold' : 'bg-slate-800 text-slate-400 hover:text-white'
                 }`}
               >
                 {c === 'all' ? 'All' : c}

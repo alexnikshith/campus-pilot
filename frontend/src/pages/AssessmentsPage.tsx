@@ -218,7 +218,7 @@ export const AssessmentsPage: React.FC = () => {
             onClick={() => setActiveTab('catalog')}
             className={`px-4 py-2 rounded-xl text-sm font-bold transition-all flex items-center gap-2 ${
               activeTab === 'catalog'
-                ? 'bg-brand-500 text-white shadow-md'
+                ? 'bg-brand-400 text-slate-950 shadow-md'
                 : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
             }`}
           >
@@ -231,7 +231,7 @@ export const AssessmentsPage: React.FC = () => {
             onClick={() => setActiveTab('history')}
             className={`px-4 py-2 rounded-xl text-sm font-bold transition-all flex items-center gap-2 ${
               activeTab === 'history'
-                ? 'bg-brand-500 text-white shadow-md'
+                ? 'bg-brand-400 text-slate-950 shadow-md'
                 : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
             }`}
           >

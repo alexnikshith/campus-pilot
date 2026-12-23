@@ -151,7 +151,7 @@ export const CodingPage: React.FC = () => {
                     type="button"
                     onClick={() => setDifficulty(d)}
                     className={`px-2.5 py-1 rounded-lg text-xs font-medium ${
-                      difficulty === d ? 'bg-brand-500 text-white' : 'bg-slate-800 text-slate-400 hover:text-white'
+                      difficulty === d ? 'bg-brand-400 text-slate-950 font-semibold' : 'bg-slate-800 text-slate-400 hover:text-white'
                     }`}
                   >
                     {d === 'all' ? 'All' : d}

@@ -117,10 +117,10 @@ export const MarketplacePage: React.FC = () => {
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
         <div className="flex gap-2">
-          <button type="button" onClick={() => setTab('browse')} className={`px-4 py-2 rounded-xl text-xs font-bold ${tab === 'browse' ? 'bg-brand-500 text-white' : 'bg-slate-900 text-slate-400 border border-slate-800'}`}>
+          <button type="button" onClick={() => setTab('browse')} className={`px-4 py-2 rounded-xl text-xs font-bold ${tab === 'browse' ? 'bg-brand-400 text-slate-950 font-semibold' : 'bg-slate-900 text-slate-400 border border-slate-800'}`}>
             Campus Feed ({items.length})
           </button>
-          <button type="button" onClick={() => setTab('mine')} className={`px-4 py-2 rounded-xl text-xs font-bold ${tab === 'mine' ? 'bg-brand-500 text-white' : 'bg-slate-900 text-slate-400 border border-slate-800'}`}>
+          <button type="button" onClick={() => setTab('mine')} className={`px-4 py-2 rounded-xl text-xs font-bold ${tab === 'mine' ? 'bg-brand-400 text-slate-950 font-semibold' : 'bg-slate-900 text-slate-400 border border-slate-800'}`}>
             My Listings ({myItems.length})
           </button>
         </div>

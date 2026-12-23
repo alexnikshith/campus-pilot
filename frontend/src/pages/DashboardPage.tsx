@@ -52,7 +52,7 @@ export const DashboardPage: React.FC = () => {
       desc: 'Evaluate readiness across Data Structures, Algorithms, DBMS, OS, Networks, and Aptitude.',
       icon: ClipboardCheck,
       href: '/assessments',
-      color: 'from-blue-500 to-indigo-600',
+      color: 'from-brand-400 to-amber-500',
       action: 'Start Diagnostic',
     },
     {
@@ -60,7 +60,7 @@ export const DashboardPage: React.FC = () => {
       desc: 'Algorithmically mapped daily tasks and weekly schedules targeting your assessment gaps.',
       icon: CalendarRange,
       href: '/study-plan',
-      color: 'from-indigo-500 to-purple-600',
+      color: 'from-brand-300 to-brand-500',
       action: 'View Roadmap',
     },
     {
@@ -68,7 +68,7 @@ export const DashboardPage: React.FC = () => {
       desc: 'Curated technical interview coding problems with browser editor and sandboxed runner.',
       icon: Code2,
       href: '/coding',
-      color: 'from-emerald-500 to-teal-600',
+      color: 'from-brand-500 to-amber-600',
       action: 'Practice DSA',
     },
     {
@@ -76,7 +76,7 @@ export const DashboardPage: React.FC = () => {
       desc: 'Upload your PDF resume for instant keyword matching, parsing, and placement score.',
       icon: FileText,
       href: '/resume',
-      color: 'from-amber-500 to-orange-600',
+      color: 'from-amber-400 to-brand-600',
       action: 'Analyze Resume',
     },
     {
@@ -84,7 +84,7 @@ export const DashboardPage: React.FC = () => {
       desc: 'Technical and behavioral interview practice with structured scoring rubrics and feedback.',
       icon: Video,
       href: '/mock-interviews',
-      color: 'from-rose-500 to-pink-600',
+      color: 'from-brand-400 to-amber-500',
       action: 'Start Interview',
     },
   ];
@@ -217,7 +217,7 @@ export const DashboardPage: React.FC = () => {
               <h3 className="text-2xl font-bold text-white">{summary ? summary.assessments_completed : '—'}</h3>
               <p className="text-[11px] text-slate-400">Core Technical Subjects</p>
             </div>
-            <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
+            <div className="w-12 h-12 rounded-2xl bg-brand-500/10 border border-brand-500/20 flex items-center justify-center text-brand-400">
               <ClipboardCheck className="w-6 h-6" />
             </div>
           </CardContent>
@@ -245,7 +245,7 @@ export const DashboardPage: React.FC = () => {
               <h3 className="text-lg font-bold text-white truncate max-w-[140px]">{summary ? `${summary.latest_ats_score}/100` : '—'}</h3>
               <p className="text-[11px] text-brand-400">{summary ? `${summary.active_applications_count} tracked apps` : 'Upload resume'}</p>
             </div>
-            <div className="w-12 h-12 rounded-2xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
+            <div className="w-12 h-12 rounded-2xl bg-brand-500/10 border border-brand-500/20 flex items-center justify-center text-brand-400">
               <Briefcase className="w-6 h-6" />
             </div>
           </CardContent>
@@ -271,7 +271,7 @@ export const DashboardPage: React.FC = () => {
             <Card key={module.title} hoverEffect className="flex flex-col justify-between">
               <CardHeader>
                 <div className="flex items-center gap-3">
-                  <div className={`w-10 h-10 rounded-xl bg-gradient-to-tr ${module.color} flex items-center justify-center text-white shadow-lg shadow-brand-500/10`}>
+                  <div className={`w-10 h-10 rounded-xl bg-gradient-to-tr ${module.color} flex items-center justify-center text-slate-950 shadow-lg shadow-brand-500/15`}>
                     <module.icon className="w-5 h-5" />
                   </div>
                   <CardTitle className="text-base">{module.title}</CardTitle>

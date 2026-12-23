@@ -194,13 +194,13 @@ export const AssessmentExamModal: React.FC<AssessmentExamModalProps> = ({
                       type="button"
                       onClick={() => handleOptionSelect(opt.id)}
                       className={`w-full text-left p-4 rounded-xl border transition-all duration-150 flex items-start gap-3 ${isSelected
-                          ? 'bg-brand-500/15 border-brand-500/50 text-white shadow-sm'
+                          ? 'bg-brand-500/15 border-brand-400/60 text-white shadow-sm'
                           : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:bg-slate-800/60 hover:border-slate-700'
                         }`}
                     >
                       <span
                         className={`w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 transition-colors ${isSelected
-                            ? 'bg-brand-500 text-white'
+                            ? 'bg-brand-400 text-slate-950 font-semibold'
                             : 'bg-slate-800 text-slate-400 border border-slate-700'
                           }`}
                       >

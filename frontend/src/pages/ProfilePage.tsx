@@ -211,7 +211,7 @@ export const ProfilePage: React.FC = () => {
       {/* 1. Header Card */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-6 rounded-3xl bg-gradient-to-r from-brand-900/50 via-slate-900 to-indigo-950/50 border border-slate-800 shadow-2xl backdrop-blur-md">
         <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-brand-600 to-indigo-600 flex items-center justify-center font-bold text-2xl text-white shadow-xl shadow-brand-500/25 shrink-0">
+          <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-brand-500 to-brand-300 flex items-center justify-center font-bold text-2xl text-slate-950 shadow-xl shadow-brand-500/20 shrink-0">
             {profile?.user.full_name ? profile.user.full_name.charAt(0).toUpperCase() : 'U'}
           </div>
           <div>

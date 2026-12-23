@@ -69,8 +69,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* 1. Brand Header */}
       <div className="flex items-center justify-between h-16 px-4 border-b border-slate-800/80">
         <div className="flex items-center space-x-3 overflow-hidden">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-indigo-500 flex items-center justify-center shrink-0 shadow-lg shadow-brand-500/25">
-            <GraduationCap className="w-5 h-5 text-white" />
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-500 to-brand-300 flex items-center justify-center shrink-0 shadow-lg shadow-brand-500/20">
+            <GraduationCap className="w-5 h-5 text-slate-950" />
           </div>
           {!isCollapsed && (
             <div className="truncate">

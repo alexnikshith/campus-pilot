@@ -138,14 +138,14 @@ export const ResumePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setMode('pdf')}
-                  className={`flex-1 py-1.5 rounded-lg text-xs font-semibold ${mode === 'pdf' ? 'bg-brand-500 text-white' : 'text-slate-400'}`}
+                  className={`flex-1 py-1.5 rounded-lg text-xs font-semibold ${mode === 'pdf' ? 'bg-brand-400 text-slate-950 font-semibold' : 'text-slate-400'}`}
                 >
                   Upload PDF
                 </button>
                 <button
                   type="button"
                   onClick={() => setMode('text')}
-                  className={`flex-1 py-1.5 rounded-lg text-xs font-semibold ${mode === 'text' ? 'bg-brand-500 text-white' : 'text-slate-400'}`}
+                  className={`flex-1 py-1.5 rounded-lg text-xs font-semibold ${mode === 'text' ? 'bg-brand-400 text-slate-950 font-semibold' : 'text-slate-400'}`}
                 >
                   Paste Text
                 </button>

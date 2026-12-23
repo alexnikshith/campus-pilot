@@ -69,8 +69,8 @@ export const MobileNav: React.FC<MobileNavProps> = ({ isOpen, onClose }) => {
       <div className="relative flex flex-col w-4/5 max-w-xs h-full bg-slate-950 border-r border-slate-800 shadow-2xl p-4 z-10 overflow-y-auto animate-in slide-in-from-left duration-200">
         <div className="flex items-center justify-between pb-4 border-b border-slate-800">
           <div className="flex items-center space-x-2.5">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-brand-600 to-indigo-500 flex items-center justify-center shadow-md">
-              <GraduationCap className="w-4 h-4 text-white" />
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-brand-500 to-brand-300 flex items-center justify-center shadow-md">
+              <GraduationCap className="w-4 h-4 text-slate-950" />
             </div>
             <div>
               <span className="text-base font-bold text-white tracking-tight">PlacementPilot</span>

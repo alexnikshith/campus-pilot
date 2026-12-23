@@ -29,8 +29,8 @@ export const ProtectedRoute: React.FC<{ children?: React.ReactNode }> = ({ child
   if (isLoading) {
     return (
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center space-y-4">
-        <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-brand-600 to-indigo-500 flex items-center justify-center shadow-xl shadow-brand-500/25">
-          <GraduationCap className="w-6 h-6 text-white" />
+        <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-brand-500 to-brand-300 flex items-center justify-center shadow-xl shadow-brand-500/20">
+          <GraduationCap className="w-6 h-6 text-slate-950" />
         </div>
         <div className="flex items-center gap-2 text-slate-400 text-xs font-medium">
           <Loader2 className="w-4 h-4 animate-spin text-brand-400" />

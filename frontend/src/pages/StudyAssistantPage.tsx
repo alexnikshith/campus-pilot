@@ -294,7 +294,7 @@ export const StudyAssistantPage: React.FC = () => {
                         type="button"
                         onClick={() => setActiveTab(t.id as any)}
                         className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 ${
-                          activeTab === t.id ? 'bg-brand-500 text-white' : 'bg-slate-800 text-slate-400 hover:text-white'
+                          activeTab === t.id ? 'bg-brand-400 text-slate-950 font-semibold' : 'bg-slate-800 text-slate-400 hover:text-white'
                         }`}
                       >
                         <t.icon className="w-3.5 h-3.5" />
@@ -470,8 +470,8 @@ export const StudyAssistantPage: React.FC = () => {
       >
         <div className="space-y-4">
           <div className="flex rounded-xl bg-slate-950 p-1 border border-slate-800">
-            <button type="button" onClick={() => setAddMode('text')} className={`flex-1 py-1.5 rounded-lg text-xs font-semibold ${addMode === 'text' ? 'bg-brand-500 text-white' : 'text-slate-400'}`}>Paste Notes</button>
-            <button type="button" onClick={() => setAddMode('pdf')} className={`flex-1 py-1.5 rounded-lg text-xs font-semibold ${addMode === 'pdf' ? 'bg-brand-500 text-white' : 'text-slate-400'}`}>Upload PDF</button>
+            <button type="button" onClick={() => setAddMode('text')} className={`flex-1 py-1.5 rounded-lg text-xs font-semibold ${addMode === 'text' ? 'bg-brand-400 text-slate-950 font-semibold' : 'text-slate-400'}`}>Paste Notes</button>
+            <button type="button" onClick={() => setAddMode('pdf')} className={`flex-1 py-1.5 rounded-lg text-xs font-semibold ${addMode === 'pdf' ? 'bg-brand-400 text-slate-950 font-semibold' : 'text-slate-400'}`}>Upload PDF</button>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Input label="Note Title" required value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="e.g., OS Deadlocks Lecture 4" />
