@@ -85,14 +85,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     refreshProfile();
 
+    let lastFocusRefresh = Date.now();
+    const handleFocus = () => {
+      if (Date.now() - lastFocusRefresh < 15000) return;
+      lastFocusRefresh = Date.now();
+      if (getValidStoredToken()) {
+        refreshProfile();
+      }
+    };
+
     const handleUnauthorized = () => {
       setToken(null);
       setUser(null);
     };
 
     window.addEventListener('auth:unauthorized', handleUnauthorized);
+    window.addEventListener('focus', handleFocus);
     return () => {
       window.removeEventListener('auth:unauthorized', handleUnauthorized);
+      window.removeEventListener('focus', handleFocus);
     };
   }, [refreshProfile]);
 

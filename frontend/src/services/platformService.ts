@@ -341,6 +341,10 @@ export const adminService = {
     const res = await apiClient.get<ApiResponse<any[]>>('/admin/users');
     return res.data.data;
   },
+  async updateUserRole(userId: number, role: 'student' | 'campus_staff' | 'admin'): Promise<any> {
+    const res = await apiClient.patch<ApiResponse<any>>(`/admin/users/${userId}/role`, { role });
+    return res.data.data;
+  },
   async getMarketplaceQueue(): Promise<any[]> {
     const res = await apiClient.get<ApiResponse<any[]>>('/admin/marketplace');
     return res.data.data;

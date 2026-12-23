@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_active_user, require_role
 from app.core.campus import campuses_match
-from app.core.exceptions import EntityNotFoundException
+from app.core.exceptions import BadRequestException, EntityNotFoundException
 from app.db.session import get_db
 from app.models.assessment import Assessment, AssessmentAttempt, Question
 from app.models.community import CampusClub
@@ -23,6 +23,7 @@ from app.schemas.admin import (
     DashboardSummaryResponse,
     MarketplaceModerateRequest,
     OpportunityVerifyRequest,
+    UserRoleUpdateRequest,
 )
 from app.schemas.common import ResponseEnvelope
 
@@ -151,6 +152,53 @@ def list_campus_users(
         for u in users
     ]
     return ResponseEnvelope(success=True, data=data, message="Campus users retrieved")
+
+
+@router.patch("/users/{user_id}/role", response_model=ResponseEnvelope[dict])
+def update_user_role(
+    user_id: int,
+    payload: UserRoleUpdateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["admin"])),
+):
+    target_user = db.get(User, user_id)
+    if not target_user:
+        raise EntityNotFoundException("User", user_id)
+
+    if target_user.id == current_user.id and payload.role != "admin":
+        raise BadRequestException(
+            "You cannot remove your own admin access. Ask another administrator to update your role."
+        )
+
+    if target_user.role == "admin" and payload.role != "admin":
+        active_admin_count = (
+            db.scalar(
+                select(func.count(User.id)).where(User.role == "admin", User.is_active == True)  # noqa: E712
+            )
+            or 0
+        )
+        if active_admin_count <= 1:
+            raise BadRequestException(
+                "Cannot remove admin role from the last active administrator."
+            )
+
+    target_user.role = payload.role
+    db.commit()
+    db.refresh(target_user)
+
+    return ResponseEnvelope(
+        success=True,
+        data={
+            "id": target_user.id,
+            "full_name": target_user.full_name,
+            "email": target_user.email,
+            "role": target_user.role,
+            "campus_name": target_user.campus_name,
+            "is_active": target_user.is_active,
+            "created_at": target_user.created_at.isoformat(),
+        },
+        message=f"{target_user.full_name} is now {target_user.role}.",
+    )
 
 
 @router.post("/questions", response_model=ResponseEnvelope[dict], status_code=status.HTTP_201_CREATED)

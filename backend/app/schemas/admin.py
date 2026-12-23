@@ -21,6 +21,10 @@ class MarketplaceModerateRequest(BaseModel):
     status: str = Field(pattern="^(available|deactivated|sold)$")
 
 
+class UserRoleUpdateRequest(BaseModel):
+    role: str = Field(pattern="^(student|campus_staff|admin)$")
+
+
 class AdminStatsResponse(BaseModel):
     total_users: int = 0
     total_students: int = 0

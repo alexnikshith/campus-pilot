@@ -5,11 +5,13 @@ import {
   HelpCircle,
   Plus,
   RefreshCw,
+  Search,
   ShieldCheck,
+  ShieldOff,
   ShoppingBag,
   Users,
 } from 'lucide-react';
-import { Badge, Button, Card, CardContent, Input, Skeleton } from '../components/ui';
+import { Badge, Button, Card, CardContent, Input, Modal, Skeleton } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { adminService, opportunityService } from '../services/platformService';
@@ -28,10 +30,14 @@ export const AdminPage: React.FC = () => {
   const { user } = useAuth();
   const { success: toastSuccess, error: toastError } = useToast();
   const allowed = user?.role === 'admin' || user?.role === 'campus_staff';
+  const isFullAdmin = user?.role === 'admin';
 
   const [tab, setTab] = useState<'overview' | 'marketplace' | 'opportunities' | 'questions'>('overview');
   const [stats, setStats] = useState<AdminStatsRecord | null>(null);
   const [users, setUsers] = useState<any[]>([]);
+  const [userSearch, setUserSearch] = useState('');
+  const [updatingUserId, setUpdatingUserId] = useState<number | null>(null);
+  const [confirmDemote, setConfirmDemote] = useState<any | null>(null);
   const [items, setItems] = useState<any[]>([]);
   const [opportunities, setOpportunities] = useState<OpportunityRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -115,6 +121,35 @@ export const AdminPage: React.FC = () => {
     }
   };
 
+  const handleRoleUpdate = async (targetUser: any, nextRole: 'admin' | 'student') => {
+    setUpdatingUserId(targetUser.id);
+    try {
+      await adminService.updateUserRole(targetUser.id, nextRole);
+      toastSuccess(
+        nextRole === 'admin'
+          ? `${targetUser.full_name} is now an admin with full access!`
+          : `Removed admin access from ${targetUser.full_name}.`
+      );
+      setConfirmDemote(null);
+      await loadData();
+    } catch (err: any) {
+      toastError(err?.message || 'Failed to update user role.');
+    } finally {
+      setUpdatingUserId(null);
+    }
+  };
+
+  const filteredUsers = users.filter((u) => {
+    const q = userSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      String(u.full_name || '').toLowerCase().includes(q) ||
+      String(u.email || '').toLowerCase().includes(q) ||
+      String(u.campus_name || '').toLowerCase().includes(q) ||
+      String(u.role || '').toLowerCase().includes(q)
+    );
+  });
+
   if (!allowed) {
     return (
       <Card>
@@ -193,21 +228,68 @@ export const AdminPage: React.FC = () => {
 
           <Card>
             <CardContent className="p-5 space-y-3">
-              <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-                <Users className="w-4 h-4 text-brand-400" /> Campus Directory ({users.length})
-              </h3>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+                  <Users className="w-4 h-4 text-brand-400" /> Campus Directory ({filteredUsers.length})
+                </h3>
+                <div className="relative w-full sm:w-64">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
+                    placeholder="Search name, email, campus..."
+                    className="w-full rounded-lg bg-white border border-slate-700 pl-8 pr-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-brand-400"
+                  />
+                </div>
+              </div>
               <div className="space-y-2 max-h-96 overflow-y-auto sidebar-scroll">
-                {users.map((u) => (
-                  <div key={u.id} className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-3 text-xs">
-                    <div className="min-w-0">
-                      <p className="font-semibold text-slate-100 truncate">{u.full_name}</p>
-                      <p className="text-[11px] text-slate-400 truncate">{u.email} • {u.campus_name}</p>
+                {filteredUsers.map((u) => {
+                  const isSelf = String(u.id) === String(user?.id);
+                  const isAdminRow = u.role === 'admin';
+                  return (
+                    <div
+                      key={u.id}
+                      className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-semibold text-slate-100 truncate">
+                          {u.full_name}
+                          {isSelf && <span className="ml-1.5 text-[10px] font-bold text-brand-400">(You)</span>}
+                        </p>
+                        <p className="text-[11px] text-slate-400 truncate">{u.email} • {u.campus_name}</p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Badge variant={isAdminRow ? 'danger' : u.role === 'campus_staff' ? 'warning' : 'brand'}>
+                          {u.role}
+                        </Badge>
+                        {isFullAdmin && !isSelf && (
+                          isAdminRow ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              isLoading={updatingUserId === u.id}
+                              leftIcon={<ShieldOff className="w-3.5 h-3.5 text-rose-400" />}
+                              onClick={() => setConfirmDemote(u)}
+                            >
+                              Remove Admin
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              isLoading={updatingUserId === u.id}
+                              leftIcon={<ShieldCheck className="w-3.5 h-3.5" />}
+                              onClick={() => handleRoleUpdate(u, 'admin')}
+                            >
+                              Make Admin
+                            </Button>
+                          )
+                        )}
+                      </div>
                     </div>
-                    <Badge variant={u.role === 'admin' ? 'danger' : u.role === 'campus_staff' ? 'warning' : 'brand'}>
-                      {u.role}
-                    </Badge>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </CardContent>
           </Card>
@@ -357,6 +439,35 @@ export const AdminPage: React.FC = () => {
             </form>
           </CardContent>
         </Card>
+      )}
+
+      {/* Confirm Remove Admin Modal */}
+      {confirmDemote && (
+        <Modal
+          isOpen={true}
+          onClose={() => setConfirmDemote(null)}
+          title="Remove Admin Access"
+          description="Confirm changing this administrator back to a student account."
+          footer={
+            <div className="flex justify-end gap-2 w-full">
+              <Button variant="outline" size="sm" onClick={() => setConfirmDemote(null)}>
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                size="sm"
+                isLoading={updatingUserId === confirmDemote.id}
+                onClick={() => handleRoleUpdate(confirmDemote, 'student')}
+              >
+                Remove Admin
+              </Button>
+            </div>
+          }
+        >
+          <p className="text-xs text-slate-300 leading-relaxed">
+            Remove full administrator privileges from <strong className="text-slate-100">{confirmDemote.full_name}</strong> ({confirmDemote.email})? They will immediately return to standard <strong className="text-brand-400">student</strong> scope across the app.
+          </p>
+        </Modal>
       )}
     </div>
   );
