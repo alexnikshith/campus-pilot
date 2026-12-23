@@ -138,13 +138,12 @@ export const AssessmentExamModal: React.FC<AssessmentExamModalProps> = ({
               <Badge variant="brand">Active Session</Badge>
             </div>
             <div
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-sm font-mono font-bold ${
-                timeLeft < 60
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-sm font-mono font-bold ${timeLeft < 60
                   ? 'bg-rose-500/20 text-rose-400 border-rose-500/30 animate-pulse'
                   : timeLeft < 300
-                  ? 'bg-amber-500/20 text-amber-400 border-amber-500/30'
-                  : 'bg-slate-800 text-brand-300 border-slate-700'
-              }`}
+                    ? 'bg-amber-500/20 text-amber-400 border-amber-500/30'
+                    : 'bg-slate-800 text-brand-300 border-slate-700'
+                }`}
             >
               <Clock className="w-4 h-4" />
               <span>{formatTimer(timeLeft)}</span>
@@ -194,18 +193,16 @@ export const AssessmentExamModal: React.FC<AssessmentExamModalProps> = ({
                       key={opt.id}
                       type="button"
                       onClick={() => handleOptionSelect(opt.id)}
-                      className={`w-full text-left p-4 rounded-xl border transition-all duration-150 flex items-start gap-3 ${
-                        isSelected
+                      className={`w-full text-left p-4 rounded-xl border transition-all duration-150 flex items-start gap-3 ${isSelected
                           ? 'bg-brand-500/15 border-brand-500/50 text-white shadow-sm'
                           : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:bg-slate-800/60 hover:border-slate-700'
-                      }`}
+                        }`}
                     >
                       <span
-                        className={`w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 transition-colors ${
-                          isSelected
+                        className={`w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 transition-colors ${isSelected
                             ? 'bg-brand-500 text-white'
                             : 'bg-slate-800 text-slate-400 border border-slate-700'
-                        }`}
+                          }`}
                       >
                         {opt.id}
                       </span>
@@ -223,9 +220,8 @@ export const AssessmentExamModal: React.FC<AssessmentExamModalProps> = ({
                   variant="outline"
                   size="sm"
                   onClick={toggleFlag}
-                  className={`flex items-center gap-1.5 ${
-                    isFlagged ? 'border-amber-500/60 text-amber-400 bg-amber-500/10' : ''
-                  }`}
+                  className={`flex items-center gap-1.5 ${isFlagged ? 'border-amber-500/60 text-amber-400 bg-amber-500/10' : ''
+                    }`}
                 >
                   <Flag className="w-4 h-4" />
                   <span>{isFlagged ? 'Flagged' : 'Flag for Review'}</span>

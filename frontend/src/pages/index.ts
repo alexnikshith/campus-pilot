@@ -12,4 +12,5 @@ export * from './MarketplacePage';
 export * from './CommunityPage';
 export * from './HostelPage';
 export * from './ProfilePage';
+export * from './AdminPage';
 export * from './NotFoundPage';

@@ -17,6 +17,7 @@ import {
   LogOut,
   Building2,
   GraduationCap,
+  ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { cn } from '../../lib/utils';
@@ -178,6 +179,33 @@ export const Sidebar: React.FC<SidebarProps> = ({
             ))}
           </nav>
         </div>
+
+        {(user?.role === 'admin' || user?.role === 'campus_staff') && (
+          <div>
+            {!isCollapsed && (
+              <h4 className="px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Administration
+              </h4>
+            )}
+            <nav className="space-y-1">
+              <NavLink
+                to="/admin"
+                className={({ isActive }) =>
+                  cn(
+                    'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-all duration-150',
+                    isActive
+                      ? 'bg-gradient-to-r from-brand-600/20 to-indigo-600/10 text-white font-semibold border-l-2 border-brand-400 pl-[10px]'
+                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+                  )
+                }
+                title={isCollapsed ? 'Admin Console' : undefined}
+              >
+                <ShieldCheck className="w-4 h-4 shrink-0 transition-transform group-hover:scale-110" />
+                {!isCollapsed && <span className="truncate">Admin Console</span>}
+              </NavLink>
+            </nav>
+          </div>
+        )}
       </div>
 
       {/* 4. User Profile Footer */}

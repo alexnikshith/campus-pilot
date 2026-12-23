@@ -16,6 +16,7 @@ logger = logging.getLogger("placementpilot")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    settings.validate_production_settings()
     logger.info(f"Starting {settings.APP_NAME} in [{settings.APP_ENV}] mode...")
     yield
     logger.info(f"Shutting down {settings.APP_NAME}...")
@@ -25,8 +26,9 @@ app = FastAPI(
     description="PlacementPilot API - AI-Powered Placement Preparation Platform for Engineering Students",
     version="1.0.0",
     lifespan=lifespan,
-    docs_url="/docs",
-    redoc_url="/redoc"
+    docs_url="/docs" if settings.ENABLE_DOCS else None,
+    redoc_url="/redoc" if settings.ENABLE_DOCS else None,
+    openapi_url="/openapi.json" if settings.ENABLE_DOCS else None,
 )
 
 # 1. Telemetry & Request ID Middleware

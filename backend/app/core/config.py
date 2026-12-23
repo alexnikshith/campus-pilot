@@ -21,17 +21,37 @@ class Settings(BaseSettings):
     RATE_LIMIT_LOGIN_ATTEMPTS: int = 5
     RATE_LIMIT_WINDOW_SECONDS: int = 300  # 5 minutes lockout window
     
-    # CORS
+    # CORS (supports comma-separated list of origins in FRONTEND_ORIGIN)
     FRONTEND_ORIGIN: str = "http://localhost:5173"
-    
+    ENABLE_DOCS: bool = True
+
+    @property
+    def is_production(self) -> bool:
+        return self.APP_ENV.strip().lower() == "production"
+
     @property
     def cors_origins(self) -> List[str]:
-        origins = [self.FRONTEND_ORIGIN.strip()]
-        if "http://localhost:3000" not in origins:
-            origins.append("http://localhost:3000")
-        if "http://127.0.0.1:5173" not in origins:
-            origins.append("http://127.0.0.1:5173")
+        origins = [o.strip().rstrip("/") for o in self.FRONTEND_ORIGIN.split(",") if o.strip()]
+        if not self.is_production:
+            for local_origin in ("http://localhost:3000", "http://127.0.0.1:5173"):
+                if local_origin not in origins:
+                    origins.append(local_origin)
         return origins
+
+    def validate_production_settings(self) -> None:
+        """Fail fast on insecure defaults when APP_ENV=production."""
+        if not self.is_production:
+            return
+        insecure_markers = ("dev_secret", "dev_insecure", "change_in_production")
+        if len(self.SECRET_KEY) < 32 or any(m in self.SECRET_KEY.lower() for m in insecure_markers):
+            raise RuntimeError(
+                "Insecure SECRET_KEY configured in production. Set a cryptographically random "
+                "SECRET_KEY (minimum 32 characters) in your environment variables."
+            )
+        if "localhost" in self.sync_database_url or "127.0.0.1" in self.sync_database_url:
+            raise RuntimeError(
+                "DATABASE_URL points to localhost in production. Configure a hosted PostgreSQL URL."
+            )
 
     # Database
     DATABASE_URL: str = Field(

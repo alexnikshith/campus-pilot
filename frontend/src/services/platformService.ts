@@ -1,0 +1,365 @@
+import apiClient from '../lib/api';
+import { ApiResponse } from '../types';
+import {
+  AdminStatsRecord,
+  ApplicationTrackingRecord,
+  ClubRecord,
+  CodeExecutionResult,
+  CodingProblemDetail,
+  CodingProblemSummary,
+  CommunityPostRecord,
+  DashboardSummaryRecord,
+  FacilityTicketRecord,
+  FacilityTicketStats,
+  FlashcardDeckRecord,
+  FlashcardRecord,
+  InterviewQuestionPrompt,
+  LectureNoteDetail,
+  LectureNoteSummaryItem,
+  MarketplaceItemRecord,
+  MockInterviewRecord,
+  MockInterviewStats,
+  NoteAskResult,
+  NoteMCQRecord,
+  NoteSummaryRecord,
+  OpportunityRecord,
+  ResumeRecord,
+  StudyPlan,
+  StudyPlanStats,
+  StudyPlanTask,
+  TeamRequestRecord,
+} from '../types/platform';
+
+export const studyPlanService = {
+  async getActive(): Promise<StudyPlan | null> {
+    const res = await apiClient.get<ApiResponse<StudyPlan | null>>('/study-plans/active');
+    return res.data.data;
+  },
+  async getAll(): Promise<StudyPlan[]> {
+    const res = await apiClient.get<ApiResponse<StudyPlan[]>>('/study-plans');
+    return res.data.data;
+  },
+  async getStats(): Promise<StudyPlanStats> {
+    const res = await apiClient.get<ApiResponse<StudyPlanStats>>('/study-plans/stats');
+    return res.data.data;
+  },
+  async generate(payload: {
+    target_role?: string;
+    duration_days: number;
+    daily_minutes?: number;
+    focus_subjects?: string[];
+  }): Promise<StudyPlan> {
+    const res = await apiClient.post<ApiResponse<StudyPlan>>('/study-plans/generate', payload);
+    return res.data.data;
+  },
+  async addTask(
+    planId: number,
+    payload: {
+      title: string;
+      description: string;
+      subject: string;
+      topic: string;
+      scheduled_date: string;
+      estimated_minutes: number;
+    }
+  ): Promise<StudyPlanTask> {
+    const res = await apiClient.post<ApiResponse<StudyPlanTask>>(`/study-plans/${planId}/tasks`, payload);
+    return res.data.data;
+  },
+  async toggleTask(taskId: number): Promise<StudyPlanTask> {
+    const res = await apiClient.patch<ApiResponse<StudyPlanTask>>(`/study-plans/tasks/${taskId}/toggle`);
+    return res.data.data;
+  },
+};
+
+export const codingService = {
+  async listProblems(params?: { difficulty?: string; search?: string }): Promise<CodingProblemSummary[]> {
+    const res = await apiClient.get<ApiResponse<CodingProblemSummary[]>>('/coding/problems', { params });
+    return res.data.data;
+  },
+  async getProblem(id: string): Promise<CodingProblemDetail> {
+    const res = await apiClient.get<ApiResponse<CodingProblemDetail>>(`/coding/problems/${id}`);
+    return res.data.data;
+  },
+  async runSolution(
+    id: string,
+    payload: { language: string; source_code: string; mode: 'run' | 'submit' }
+  ): Promise<CodeExecutionResult> {
+    const res = await apiClient.post<ApiResponse<CodeExecutionResult>>(`/coding/problems/${id}/run`, payload);
+    return res.data.data;
+  },
+};
+
+export const resumeService = {
+  async list(): Promise<ResumeRecord[]> {
+    const res = await apiClient.get<ApiResponse<ResumeRecord[]>>('/resumes');
+    return res.data.data;
+  },
+  async uploadPdf(file: File, targetRole: string): Promise<ResumeRecord> {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('target_role', targetRole);
+    const res = await apiClient.post<ApiResponse<ResumeRecord>>('/resumes/upload', fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data.data;
+  },
+  async analyzeText(payload: { title: string; resume_text: string; target_role: string }): Promise<ResumeRecord> {
+    const res = await apiClient.post<ApiResponse<ResumeRecord>>('/resumes/analyze-text', payload);
+    return res.data.data;
+  },
+  async remove(id: number): Promise<void> {
+    await apiClient.delete(`/resumes/${id}`);
+  },
+};
+
+export const interviewService = {
+  async listQuestions(category?: string): Promise<InterviewQuestionPrompt[]> {
+    const params = category && category !== 'all' ? { category } : undefined;
+    const res = await apiClient.get<ApiResponse<InterviewQuestionPrompt[]>>('/interviews/questions', { params });
+    return res.data.data;
+  },
+  async getStats(): Promise<MockInterviewStats> {
+    const res = await apiClient.get<ApiResponse<MockInterviewStats>>('/interviews/stats');
+    return res.data.data;
+  },
+  async getHistory(): Promise<MockInterviewRecord[]> {
+    const res = await apiClient.get<ApiResponse<MockInterviewRecord[]>>('/interviews/history');
+    return res.data.data;
+  },
+  async submitSession(payload: {
+    role: string;
+    category: string;
+    question_text: string;
+    student_answer: string;
+  }): Promise<MockInterviewRecord> {
+    const res = await apiClient.post<ApiResponse<MockInterviewRecord>>('/interviews/sessions', payload);
+    return res.data.data;
+  },
+  async remove(id: number): Promise<void> {
+    await apiClient.delete(`/interviews/${id}`);
+  },
+};
+
+export const studyAssistantService = {
+  async listNotes(subject?: string): Promise<LectureNoteSummaryItem[]> {
+    const params = subject && subject !== 'all' ? { subject } : undefined;
+    const res = await apiClient.get<ApiResponse<LectureNoteSummaryItem[]>>('/study-assistant/notes', { params });
+    return res.data.data;
+  },
+  async getNote(id: number): Promise<LectureNoteDetail> {
+    const res = await apiClient.get<ApiResponse<LectureNoteDetail>>(`/study-assistant/notes/${id}`);
+    return res.data.data;
+  },
+  async uploadPdf(file: File, title: string, subject: string): Promise<LectureNoteDetail> {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('title', title);
+    fd.append('subject', subject);
+    const res = await apiClient.post<ApiResponse<LectureNoteDetail>>('/study-assistant/notes/upload', fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data.data;
+  },
+  async createTextNote(payload: { title: string; subject: string; content: string }): Promise<LectureNoteDetail> {
+    const res = await apiClient.post<ApiResponse<LectureNoteDetail>>('/study-assistant/notes/create-text', payload);
+    return res.data.data;
+  },
+  async summarize(noteId: number, summary_type: 'executive' | 'detailed' | 'key_takeaways'): Promise<NoteSummaryRecord> {
+    const res = await apiClient.post<ApiResponse<NoteSummaryRecord>>(
+      `/study-assistant/notes/${noteId}/summarize`,
+      { summary_type }
+    );
+    return res.data.data;
+  },
+  async generateFlashcards(noteId: number): Promise<FlashcardDeckRecord[]> {
+    const res = await apiClient.post<ApiResponse<FlashcardDeckRecord[]>>(
+      `/study-assistant/notes/${noteId}/flashcards/generate`
+    );
+    return res.data.data;
+  },
+  async reviewFlashcard(cardId: number, mastery_level: number): Promise<FlashcardRecord> {
+    const res = await apiClient.patch<ApiResponse<FlashcardRecord>>(
+      `/study-assistant/flashcards/${cardId}/review`,
+      { mastery_level }
+    );
+    return res.data.data;
+  },
+  async generateMcqs(noteId: number): Promise<NoteMCQRecord[]> {
+    const res = await apiClient.post<ApiResponse<NoteMCQRecord[]>>(
+      `/study-assistant/notes/${noteId}/generate-mcqs`
+    );
+    return res.data.data;
+  },
+  async ask(noteId: number, question: string): Promise<NoteAskResult> {
+    const res = await apiClient.post<ApiResponse<NoteAskResult>>(`/study-assistant/notes/${noteId}/ask`, { question });
+    return res.data.data;
+  },
+  async remove(noteId: number): Promise<void> {
+    await apiClient.delete(`/study-assistant/notes/${noteId}`);
+  },
+};
+
+export const opportunityService = {
+  async list(params?: { category?: string; search?: string; verified_only?: boolean }): Promise<OpportunityRecord[]> {
+    const res = await apiClient.get<ApiResponse<OpportunityRecord[]>>('/opportunities', { params });
+    return res.data.data;
+  },
+  async listSaved(): Promise<OpportunityRecord[]> {
+    const res = await apiClient.get<ApiResponse<OpportunityRecord[]>>('/opportunities/saved');
+    return res.data.data;
+  },
+  async listApplications(): Promise<ApplicationTrackingRecord[]> {
+    const res = await apiClient.get<ApiResponse<ApplicationTrackingRecord[]>>('/opportunities/applications');
+    return res.data.data;
+  },
+  async toggleSave(id: number): Promise<{ opportunity_id: number; is_saved: boolean }> {
+    const res = await apiClient.post<ApiResponse<{ opportunity_id: number; is_saved: boolean }>>(`/opportunities/${id}/save`);
+    return res.data.data;
+  },
+  async track(id: number, status: string, notes?: string): Promise<ApplicationTrackingRecord> {
+    const res = await apiClient.post<ApiResponse<ApplicationTrackingRecord>>(`/opportunities/${id}/track`, { status, notes });
+    return res.data.data;
+  },
+};
+
+export const marketplaceService = {
+  async list(params?: { category?: string; search?: string; status?: string }): Promise<MarketplaceItemRecord[]> {
+    const res = await apiClient.get<ApiResponse<MarketplaceItemRecord[]>>('/marketplace/items', { params });
+    return res.data.data;
+  },
+  async listMine(): Promise<MarketplaceItemRecord[]> {
+    const res = await apiClient.get<ApiResponse<MarketplaceItemRecord[]>>('/marketplace/my-items');
+    return res.data.data;
+  },
+  async create(payload: {
+    title: string;
+    category: string;
+    description: string;
+    price: number;
+    condition: string;
+    contact_method: string;
+    contact_details: string;
+  }): Promise<MarketplaceItemRecord> {
+    const res = await apiClient.post<ApiResponse<MarketplaceItemRecord>>('/marketplace/items', payload);
+    return res.data.data;
+  },
+  async updateStatus(id: number, status: 'available' | 'reserved' | 'sold'): Promise<MarketplaceItemRecord> {
+    const res = await apiClient.patch<ApiResponse<MarketplaceItemRecord>>(`/marketplace/items/${id}/status`, { status });
+    return res.data.data;
+  },
+  async remove(id: number): Promise<void> {
+    await apiClient.delete(`/marketplace/items/${id}`);
+  },
+};
+
+export const communityService = {
+  async listClubs(category?: string): Promise<ClubRecord[]> {
+    const params = category && category !== 'all' ? { category } : undefined;
+    const res = await apiClient.get<ApiResponse<ClubRecord[]>>('/community/clubs', { params });
+    return res.data.data;
+  },
+  async createClub(payload: { name: string; category: string; description: string }): Promise<ClubRecord> {
+    const res = await apiClient.post<ApiResponse<ClubRecord>>('/community/clubs', payload);
+    return res.data.data;
+  },
+  async toggleClub(clubId: number): Promise<{ club_id: number; is_member: boolean }> {
+    const res = await apiClient.post<ApiResponse<{ club_id: number; is_member: boolean }>>(`/community/clubs/${clubId}/join`);
+    return res.data.data;
+  },
+  async listPosts(post_type?: string): Promise<CommunityPostRecord[]> {
+    const params = post_type && post_type !== 'all' ? { post_type } : undefined;
+    const res = await apiClient.get<ApiResponse<CommunityPostRecord[]>>('/community/posts', { params });
+    return res.data.data;
+  },
+  async createPost(payload: { post_type: string; title: string; content: string; tags: string[] }): Promise<CommunityPostRecord> {
+    const res = await apiClient.post<ApiResponse<CommunityPostRecord>>('/community/posts', payload);
+    return res.data.data;
+  },
+  async deletePost(id: number): Promise<void> {
+    await apiClient.delete(`/community/posts/${id}`);
+  },
+  async listTeamRequests(status?: string): Promise<TeamRequestRecord[]> {
+    const params = status && status !== 'all' ? { status } : undefined;
+    const res = await apiClient.get<ApiResponse<TeamRequestRecord[]>>('/community/team-requests', { params });
+    return res.data.data;
+  },
+  async createTeamRequest(payload: { event_or_project_name: string; roles_needed: string[]; description: string }): Promise<TeamRequestRecord> {
+    const res = await apiClient.post<ApiResponse<TeamRequestRecord>>('/community/team-requests', payload);
+    return res.data.data;
+  },
+  async updateTeamRequestStatus(id: number, status: 'open' | 'filled' | 'closed'): Promise<TeamRequestRecord> {
+    const res = await apiClient.patch<ApiResponse<TeamRequestRecord>>(`/community/team-requests/${id}/status`, { status });
+    return res.data.data;
+  },
+};
+
+export const facilityService = {
+  async listTickets(params?: { status?: string; category?: string }): Promise<FacilityTicketRecord[]> {
+    const res = await apiClient.get<ApiResponse<FacilityTicketRecord[]>>('/hostel/tickets', { params });
+    return res.data.data;
+  },
+  async getStats(): Promise<FacilityTicketStats> {
+    const res = await apiClient.get<ApiResponse<FacilityTicketStats>>('/hostel/tickets/stats');
+    return res.data.data;
+  },
+  async createTicket(payload: {
+    facility_area: string;
+    block_or_building: string;
+    room_or_location: string;
+    issue_category: string;
+    title: string;
+    description: string;
+    urgency: string;
+  }): Promise<FacilityTicketRecord> {
+    const res = await apiClient.post<ApiResponse<FacilityTicketRecord>>('/hostel/tickets', payload);
+    return res.data.data;
+  },
+  async updateTicketStatus(
+    id: number,
+    payload: { status: string; assigned_staff?: string; resolution_notes?: string }
+  ): Promise<FacilityTicketRecord> {
+    const res = await apiClient.patch<ApiResponse<FacilityTicketRecord>>(`/hostel/tickets/${id}/status`, payload);
+    return res.data.data;
+  },
+};
+
+export const adminService = {
+  async getStats(): Promise<AdminStatsRecord> {
+    const res = await apiClient.get<ApiResponse<AdminStatsRecord>>('/admin/stats');
+    return res.data.data;
+  },
+  async getUsers(): Promise<any[]> {
+    const res = await apiClient.get<ApiResponse<any[]>>('/admin/users');
+    return res.data.data;
+  },
+  async getMarketplaceQueue(): Promise<any[]> {
+    const res = await apiClient.get<ApiResponse<any[]>>('/admin/marketplace');
+    return res.data.data;
+  },
+  async moderateItem(id: number, status: 'available' | 'deactivated' | 'sold'): Promise<void> {
+    await apiClient.patch(`/admin/marketplace/${id}/moderate`, { status });
+  },
+  async verifyOpportunity(id: number, verification_status: 'verified' | 'unverified' | 'expired'): Promise<void> {
+    await apiClient.put(`/admin/opportunities/${id}/verify`, { verification_status });
+  },
+  async addQuestion(payload: {
+    subject: string;
+    topic: string;
+    difficulty: string;
+    question_text: string;
+    options: { id: string; text: string }[];
+    correct_option: string;
+    explanation: string;
+    marks: number;
+  }): Promise<void> {
+    await apiClient.post('/admin/questions', payload);
+  },
+};
+
+export const dashboardService = {
+  async getSummary(): Promise<DashboardSummaryRecord> {
+    const res = await apiClient.get<ApiResponse<DashboardSummaryRecord>>('/dashboard/summary');
+    return res.data.data;
+  },
+};

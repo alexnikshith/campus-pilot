@@ -227,3 +227,25 @@
   - Vitest Frontend Suite: **26/26 passed** (100% pass rate in 13.12s).
   - Production Bundle: **TypeScript compiled + Vite production build passed in 18.01s with 0 errors**.
 
+### Phases 8–22: Complete Placement Engine, 5 Campus Pillars & Admin Console (COMPLETED & VERIFIED)
+- **Objective:** Complete every remaining module on top of the untouched Phase 1–7 foundation and database schema with zero breaking changes.
+- **Backend Modules Added (all wrapped in `ResponseEnvelope[T]` with RBAC & campus scoping):**
+  - **Phase 8 — Deterministic Study Planner** (`/api/v1/study-plans`): `schemas/study_plan.py`, `services/study_plan_service.py`, `routes/study_plan.py` (weakness-weighted generation from diagnostic attempts, daily minute caps, task toggling, custom tasks, streaks).
+  - **Phase 9 — Coding Practice Sandbox** (`/api/v1/coding`): `schemas/coding.py`, `services/coding_service.py`, `routes/coding.py` (8 curated DSA problems, AST-guarded Python 3.12 execution against public & hidden tests).
+  - **Phase 10 — ATS Resume Scanner** (`/api/v1/resumes`): `schemas/resume.py`, `services/resume_service.py`, `routes/resume.py` (PDF `%PDF` magic-byte check, 5 MB cap, `pypdf` extraction, text paste mode, 5-dimension ATS rubric).
+  - **Phase 11 — Mock Interview Simulator** (`/api/v1/interviews`): `schemas/mock_interview.py`, `services/mock_interview_service.py`, `routes/mock_interview.py` (technical & STAR behavioral prompts, keyword/clarity/completeness rubric scoring).
+  - **Phases 12–16 — AI Study Assistant** (`/api/v1/study-assistant`): `schemas/study_assistant.py`, `services/study_assistant_service.py`, `routes/study_assistant.py` (PDF/text notes, extractive summaries, flashcards with 0–5 mastery, note MCQs, grounded Q&A with source excerpts).
+  - **Phase 17 — Universal Opportunity Hub** (`/api/v1/opportunities`): `schemas/opportunity.py`, `services/opportunity_service.py`, `routes/opportunity.py` (filters, bookmarks, full application pipeline).
+  - **Phase 18 — Campus P2P Marketplace** (`/api/v1/marketplace`): `schemas/marketplace.py`, `services/marketplace_service.py`, `routes/marketplace.py` (campus-isolated listings, seller lifecycle controls).
+  - **Phase 19 — Campus Community** (`/api/v1/community`): `schemas/community.py`, `services/community_service.py`, `routes/community.py` (clubs, memberships, showcase feed, team requests).
+  - **Phase 20 — Hostel & Facility Services** (`/api/v1/hostel`): `schemas/facility.py`, `services/facility_service.py`, `routes/facility.py` (maintenance tickets, staff resolution workflow).
+  - **Phase 21 — Admin Console & Dashboard Telemetry** (`/api/v1/admin`, `/api/v1/dashboard/summary`): `schemas/admin.py`, `routes/admin.py` (RBAC institutional metrics, question bank additions, opportunity verification, marketplace moderation).
+- **Frontend Pages Completed (zero unused locals, TypeScript strict build passing):**
+  - `frontend/src/types/platform.ts`, `frontend/src/services/platformService.ts`
+  - `StudyPlanPage.tsx`, `CodingPage.tsx`, `ResumePage.tsx`, `MockInterviewsPage.tsx`, `StudyAssistantPage.tsx`, `OpportunitiesPage.tsx`, `MarketplacePage.tsx`, `CommunityPage.tsx`, `HostelPage.tsx`, `AdminPage.tsx`
+  - Upgraded `DashboardPage.tsx` to live `/dashboard/summary` telemetry while retaining the Phase 6 profile completeness alert banner.
+- **Final Verification Summary:**
+  - Pytest Backend Suite: **58/58 passed** (100% pass rate, 46.66s) including `backend/tests/test_platform_modules.py`.
+  - Vitest Frontend Suite: **29/29 passed** (100% pass rate, 22.24s) including `frontend/src/test/PlatformModules.test.tsx`.
+  - Production Bundle: **`tsc -b && vite build` passed with 0 errors** (`dist/assets/index-DZ-1dtj0.js`, 474.73 kB).
+

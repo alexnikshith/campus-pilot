@@ -69,15 +69,20 @@ Campus grievance and maintenance ticketing system:
 | **Phase 5** | Frontend Design System & Shell Architecture | ✅ Complete | High-craft UI primitives, responsive dual-nav sidebar, protected routes |
 | **Phase 6** | Student Profile & Onboarding Engine | ✅ Complete | 5-dimension completeness scoring, skills taxonomy, 4-step wizard |
 | **Phase 7** | Readiness Assessment Engine | ✅ Complete | 6 subjects, timed attempts, server-side grading, diagnostic breakdown |
-| **Phase 8** | Deterministic Study Planner | ⏳ Next | Weakness-driven calendar schedules, daily task generation |
-| **Phase 9** | Coding Practice Sandbox | 📋 Planned | In-browser code runner, problem set, test cases |
-| **Phase 10** | ATS Resume Scanner | 📋 Planned | PDF parsing, keyword extraction, score reports |
-| **Phase 11** | Mock Interview Simulator | 📋 Planned | Speech/text interview drills, feedback reports |
-| **Phase 12-22** | Campus Super-App Features & Final Deploy | 📋 Planned | Study assistant, opportunity hub, marketplace, community, hostel |
+| **Phase 8** | Deterministic Study Planner | ✅ Complete | Weakness-driven calendar schedules, daily task generation, custom tasks |
+| **Phase 9** | Coding Practice Sandbox | ✅ Complete | 8 curated DSA problems, AST-guarded Python 3.12 test runner |
+| **Phase 10** | ATS Resume Scanner | ✅ Complete | PDF magic-byte validation + text paste, 5-dimension ATS rubric scoring |
+| **Phase 11** | Mock Interview Simulator | ✅ Complete | Technical & STAR behavioral prompts, rubric evaluation & history |
+| **Phase 12–16** | AI Study Assistant | ✅ Complete | PDF/text notes, summaries, flashcards (0–5 mastery), MCQs, grounded Q&A |
+| **Phase 17** | Universal Opportunity Hub | ✅ Complete | Verified internships/jobs/hackathons, bookmarks & application pipeline |
+| **Phase 18** | Campus P2P Marketplace | ✅ Complete | Campus-scoped listings, seller lifecycle & moderation controls |
+| **Phase 19** | Campus Community | ✅ Complete | Campus clubs, showcase feed, hackathon teammate finder |
+| **Phase 20** | Hostel & Facility Services | ✅ Complete | Maintenance ticketing, urgency routing, staff resolution tracking |
+| **Phase 21–22** | Admin Console & Production Build | ✅ Complete | RBAC admin metrics, moderation, Vercel serverless ready build |
 
 **Current Quality Baseline:**
-- **Backend Tests:** 52 / 52 Pytest passed (100%)
-- **Frontend Tests:** 26 / 26 Vitest passed (100%)
+- **Backend Tests:** 58 / 58 Pytest passed (100%)
+- **Frontend Tests:** 29 / 29 Vitest passed (100%)
 - **Production Build:** TypeScript + Vite bundle passed with 0 errors
 
 ---

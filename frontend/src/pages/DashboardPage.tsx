@@ -21,17 +21,26 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, Button, Badge } from '../components/ui';
 import profileService from '../services/profileService';
+import { dashboardService } from '../services/platformService';
 import { ProfileCompletenessBreakdown } from '../types';
+import { DashboardSummaryRecord } from '../types/platform';
 
 export const DashboardPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [completeness, setCompleteness] = useState<ProfileCompletenessBreakdown | null>(null);
+  const [summary, setSummary] = useState<DashboardSummaryRecord | null>(null);
 
   useEffect(() => {
     profileService
       .getCompleteness()
       .then(setCompleteness)
+      .catch(() => {
+        // Silent fail on dashboard if network is offline
+      });
+    dashboardService
+      .getSummary()
+      .then(setSummary)
       .catch(() => {
         // Silent fail on dashboard if network is offline
       });
@@ -190,9 +199,9 @@ export const DashboardPage: React.FC = () => {
           <CardContent className="p-5 flex items-center justify-between">
             <div className="space-y-1">
               <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Readiness Score</p>
-              <h3 className="text-2xl font-bold text-white">72%</h3>
+              <h3 className="text-2xl font-bold text-white">{summary ? `${summary.avg_readiness_pct}%` : '—'}</h3>
               <p className="text-[11px] text-emerald-400 flex items-center gap-1">
-                <TrendingUp className="w-3 h-3" /> +8% from baseline
+                <TrendingUp className="w-3 h-3" /> {summary?.focus_subject || 'Take diagnostic'}
               </p>
             </div>
             <div className="w-12 h-12 rounded-2xl bg-brand-500/10 border border-brand-500/20 flex items-center justify-center text-brand-400">
@@ -205,7 +214,7 @@ export const DashboardPage: React.FC = () => {
           <CardContent className="p-5 flex items-center justify-between">
             <div className="space-y-1">
               <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Assessments Taken</p>
-              <h3 className="text-2xl font-bold text-white">4 / 6</h3>
+              <h3 className="text-2xl font-bold text-white">{summary ? summary.assessments_completed : '—'}</h3>
               <p className="text-[11px] text-slate-400">Core Technical Subjects</p>
             </div>
             <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
@@ -217,10 +226,10 @@ export const DashboardPage: React.FC = () => {
         <Card hoverEffect>
           <CardContent className="p-5 flex items-center justify-between">
             <div className="space-y-1">
-              <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Tasks Done Today</p>
-              <h3 className="text-2xl font-bold text-white">3 / 5</h3>
+              <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Study Progress</p>
+              <h3 className="text-2xl font-bold text-white">{summary ? `${summary.study_plan_completion_pct}%` : '—'}</h3>
               <p className="text-[11px] text-emerald-400 flex items-center gap-1">
-                <CheckCircle2 className="w-3 h-3" /> 2 tasks remaining
+                <CheckCircle2 className="w-3 h-3" /> {summary ? `${summary.study_tasks_pending} tasks remaining` : 'Generate roadmap'}
               </p>
             </div>
             <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
@@ -232,9 +241,9 @@ export const DashboardPage: React.FC = () => {
         <Card hoverEffect>
           <CardContent className="p-5 flex items-center justify-between">
             <div className="space-y-1">
-              <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Target Role</p>
-              <h3 className="text-lg font-bold text-white truncate max-w-[140px]">Software Dev</h3>
-              <p className="text-[11px] text-brand-400">Full-Stack / Backend</p>
+              <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">ATS & Apps</p>
+              <h3 className="text-lg font-bold text-white truncate max-w-[140px]">{summary ? `${summary.latest_ats_score}/100` : '—'}</h3>
+              <p className="text-[11px] text-brand-400">{summary ? `${summary.active_applications_count} tracked apps` : 'Upload resume'}</p>
             </div>
             <div className="w-12 h-12 rounded-2xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
               <Briefcase className="w-6 h-6" />

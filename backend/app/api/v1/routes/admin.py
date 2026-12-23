@@ -1,0 +1,242 @@
+from typing import List
+from fastapi import APIRouter, Depends, status
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_current_active_user, require_role
+from app.core.exceptions import EntityNotFoundException
+from app.db.session import get_db
+from app.models.assessment import Assessment, AssessmentAttempt, Question
+from app.models.community import CampusClub
+from app.models.facility import FacilityTicket
+from app.models.marketplace import MarketplaceItem
+from app.models.mock_interview import MockInterview
+from app.models.opportunity import ApplicationTracking, Opportunity, SavedOpportunity
+from app.models.resume import Resume
+from app.models.study_assistant import LectureNote
+from app.models.study_plan import StudyPlan
+from app.models.user import User
+from app.schemas.admin import (
+    AdminQuestionCreateRequest,
+    AdminStatsResponse,
+    DashboardSummaryResponse,
+    MarketplaceModerateRequest,
+    OpportunityVerifyRequest,
+)
+from app.schemas.common import ResponseEnvelope
+
+router = APIRouter(prefix="/admin", tags=["Admin & Campus Staff Console"])
+dashboard_router = APIRouter(prefix="/dashboard", tags=["Student Dashboard Telemetry"])
+
+
+@dashboard_router.get("/summary", response_model=ResponseEnvelope[DashboardSummaryResponse])
+def get_dashboard_summary(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    completed_attempts = db.scalars(
+        select(AssessmentAttempt).where(
+            AssessmentAttempt.user_id == current_user.id,
+            AssessmentAttempt.status == "completed",
+        )
+    ).all()
+    avg_pct = (
+        round(sum(float(a.percentage) for a in completed_attempts) / len(completed_attempts), 1)
+        if completed_attempts
+        else 0.0
+    )
+
+    focus_subject = "Complete your diagnostic test"
+    if completed_attempts:
+        latest = sorted(completed_attempts, key=lambda x: x.id, reverse=True)[0]
+        if latest.subject_breakdown and isinstance(latest.subject_breakdown, dict):
+            weakest = min(
+                latest.subject_breakdown.items(),
+                key=lambda kv: float(kv[1].get("percentage", 100)),
+            )
+            focus_subject = weakest[0]
+
+    active_plan = db.scalars(
+        select(StudyPlan).where(StudyPlan.user_id == current_user.id, StudyPlan.status == "active")
+    ).first()
+    plan_pct = 0.0
+    pending_tasks = 0
+    if active_plan and active_plan.total_tasks > 0:
+        plan_pct = round((active_plan.completed_tasks / active_plan.total_tasks) * 100.0, 1)
+        pending_tasks = max(0, active_plan.total_tasks - active_plan.completed_tasks)
+
+    latest_resume = db.scalars(
+        select(Resume).where(Resume.user_id == current_user.id).order_by(Resume.created_at.desc(), Resume.id.desc())
+    ).first()
+    latest_ats = float(latest_resume.ats_score) if latest_resume and latest_resume.ats_score is not None else 0.0
+
+    summary = DashboardSummaryResponse(
+        assessments_completed=len(completed_attempts),
+        avg_readiness_pct=avg_pct,
+        study_plan_completion_pct=plan_pct,
+        study_tasks_pending=pending_tasks,
+        latest_ats_score=latest_ats,
+        mock_interviews_count=db.scalar(select(func.count(MockInterview.id)).where(MockInterview.user_id == current_user.id)) or 0,
+        lecture_notes_count=db.scalar(select(func.count(LectureNote.id)).where(LectureNote.user_id == current_user.id)) or 0,
+        saved_opportunities_count=db.scalar(select(func.count(SavedOpportunity.id)).where(SavedOpportunity.user_id == current_user.id)) or 0,
+        active_applications_count=db.scalar(select(func.count(ApplicationTracking.id)).where(ApplicationTracking.user_id == current_user.id)) or 0,
+        campus_marketplace_count=db.scalar(
+            select(func.count(MarketplaceItem.id)).where(
+                MarketplaceItem.campus_name == current_user.campus_name,
+                MarketplaceItem.status == "available",
+            )
+        ) or 0,
+        campus_clubs_count=db.scalar(
+            select(func.count(CampusClub.id)).where(CampusClub.campus_name == current_user.campus_name)
+        ) or 0,
+        open_tickets_count=db.scalar(
+            select(func.count(FacilityTicket.id)).where(
+                FacilityTicket.reporter_id == current_user.id,
+                FacilityTicket.status.in_(["open", "acknowledged", "in_progress"]),
+            )
+        ) or 0,
+        focus_subject=focus_subject,
+    )
+    return ResponseEnvelope(success=True, data=summary, message="Dashboard telemetry retrieved")
+
+
+@router.get("/stats", response_model=ResponseEnvelope[AdminStatsResponse])
+def get_admin_stats(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["admin", "campus_staff"])),
+):
+    stats = AdminStatsResponse(
+        total_users=db.scalar(select(func.count(User.id))) or 0,
+        total_students=db.scalar(select(func.count(User.id)).where(User.role == "student")) or 0,
+        total_questions=db.scalar(select(func.count(Question.id))) or 0,
+        total_assessments=db.scalar(select(func.count(Assessment.id))) or 0,
+        completed_attempts=db.scalar(select(func.count(AssessmentAttempt.id)).where(AssessmentAttempt.status == "completed")) or 0,
+        total_study_plans=db.scalar(select(func.count(StudyPlan.id))) or 0,
+        total_resumes=db.scalar(select(func.count(Resume.id))) or 0,
+        total_mock_interviews=db.scalar(select(func.count(MockInterview.id))) or 0,
+        total_lecture_notes=db.scalar(select(func.count(LectureNote.id))) or 0,
+        total_opportunities=db.scalar(select(func.count(Opportunity.id))) or 0,
+        verified_opportunities=db.scalar(select(func.count(Opportunity.id)).where(Opportunity.verification_status == "verified")) or 0,
+        active_marketplace_items=db.scalar(select(func.count(MarketplaceItem.id)).where(MarketplaceItem.status == "available")) or 0,
+        total_clubs=db.scalar(select(func.count(CampusClub.id))) or 0,
+        open_facility_tickets=db.scalar(select(func.count(FacilityTicket.id)).where(FacilityTicket.status.in_(["open", "acknowledged", "in_progress"]))) or 0,
+        total_facility_tickets=db.scalar(select(func.count(FacilityTicket.id))) or 0,
+    )
+    return ResponseEnvelope(success=True, data=stats, message="Platform metrics retrieved")
+
+
+@router.get("/users", response_model=ResponseEnvelope[List[dict]])
+def list_campus_users(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["admin", "campus_staff"])),
+):
+    stmt = select(User).order_by(User.created_at.desc())
+    if current_user.role == "campus_staff":
+        stmt = stmt.where(User.campus_name == current_user.campus_name)
+    users = db.scalars(stmt).all()
+    data = [
+        {
+            "id": u.id,
+            "full_name": u.full_name,
+            "email": u.email,
+            "role": u.role,
+            "campus_name": u.campus_name,
+            "is_active": u.is_active,
+            "created_at": u.created_at.isoformat(),
+        }
+        for u in users
+    ]
+    return ResponseEnvelope(success=True, data=data, message="Campus users retrieved")
+
+
+@router.post("/questions", response_model=ResponseEnvelope[dict], status_code=status.HTTP_201_CREATED)
+def add_question_to_bank(
+    payload: AdminQuestionCreateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["admin", "campus_staff"])),
+):
+    q = Question(
+        subject=payload.subject,
+        topic=payload.topic,
+        difficulty=payload.difficulty,
+        question_text=payload.question_text,
+        question_type="mcq",
+        options=payload.options,
+        correct_option=payload.correct_option,
+        explanation=payload.explanation,
+        marks=payload.marks,
+        is_active=True,
+    )
+    db.add(q)
+    db.commit()
+    db.refresh(q)
+    return ResponseEnvelope(
+        success=True,
+        data={"id": q.id, "subject": q.subject, "topic": q.topic, "difficulty": q.difficulty},
+        message="Question added to assessment bank",
+    )
+
+
+@router.put("/opportunities/{opportunity_id}/verify", response_model=ResponseEnvelope[dict])
+def verify_opportunity(
+    opportunity_id: int,
+    payload: OpportunityVerifyRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["admin", "campus_staff"])),
+):
+    opp = db.get(Opportunity, opportunity_id)
+    if not opp:
+        raise EntityNotFoundException("Opportunity", opportunity_id)
+    opp.verification_status = payload.verification_status
+    db.commit()
+    return ResponseEnvelope(
+        success=True,
+        data={"id": opp.id, "verification_status": opp.verification_status},
+        message=f"Opportunity marked as {opp.verification_status}",
+    )
+
+
+@router.get("/marketplace", response_model=ResponseEnvelope[List[dict]])
+def list_all_marketplace_for_moderation(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["admin", "campus_staff"])),
+):
+    stmt = select(MarketplaceItem).order_by(MarketplaceItem.created_at.desc())
+    if current_user.role == "campus_staff":
+        stmt = stmt.where(MarketplaceItem.campus_name == current_user.campus_name)
+    items = db.scalars(stmt).all()
+    return ResponseEnvelope(
+        success=True,
+        data=[
+            {
+                "id": i.id,
+                "title": i.title,
+                "campus_name": i.campus_name,
+                "category": i.category,
+                "price": float(i.price),
+                "status": i.status,
+                "seller_id": i.seller_id,
+            }
+            for i in items
+        ],
+        message="Marketplace moderation queue retrieved",
+    )
+
+
+@router.patch("/marketplace/{item_id}/moderate", response_model=ResponseEnvelope[dict])
+def moderate_marketplace_item(
+    item_id: int,
+    payload: MarketplaceModerateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["admin", "campus_staff"])),
+):
+    item = db.get(MarketplaceItem, item_id)
+    if not item:
+        raise EntityNotFoundException("MarketplaceItem", item_id)
+    item.status = payload.status
+    db.commit()
+    return ResponseEnvelope(
+        success=True,
+        data={"id": item.id, "status": item.status},
+        message=f"Listing status updated to {item.status}",
+    )

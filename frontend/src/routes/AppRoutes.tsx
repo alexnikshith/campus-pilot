@@ -17,6 +17,7 @@ import {
   CommunityPage,
   HostelPage,
   ProfilePage,
+  AdminPage,
   NotFoundPage,
 } from '../pages';
 import { GraduationCap, Loader2 } from 'lucide-react';
@@ -68,6 +69,7 @@ export const AppRoutes: React.FC = () => {
         <Route path="/community" element={<CommunityPage />} />
         <Route path="/hostel" element={<HostelPage />} />
         <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/admin" element={<AdminPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
