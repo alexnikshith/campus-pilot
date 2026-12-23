@@ -128,7 +128,7 @@ export const AssessmentExamModal: React.FC<AssessmentExamModalProps> = ({
         isOpen={isOpen}
         onClose={() => setShowConfirmSubmit(true)}
         closeOnOverlayClick={false}
-        size="2xl"
+        size="full"
         title={
           <div className="flex flex-wrap items-center justify-between gap-3 w-full pr-8">
             <div className="flex items-center gap-3">

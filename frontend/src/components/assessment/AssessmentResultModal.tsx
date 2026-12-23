@@ -73,7 +73,7 @@ export const AssessmentResultModal: React.FC<AssessmentResultModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      size="2xl"
+      size="full"
       title={
         <div className="flex items-center gap-3 pr-8">
           <Award className="w-6 h-6 text-brand-400" />
