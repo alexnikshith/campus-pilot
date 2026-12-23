@@ -18,7 +18,7 @@ export const apiClient: AxiosInstance = axios.create({
 apiClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
     const token = localStorage.getItem(TOKEN_STORAGE_KEY);
-    if (token && config.headers) {
+    if (token && token !== 'undefined' && token !== 'null' && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
     }
     return config;
@@ -41,12 +41,17 @@ apiClient.interceptors.response.use(
       window.dispatchEvent(new CustomEvent('auth:unauthorized'));
     }
 
-    const serverMessage = error.response?.data?.error?.message;
+    const details = error.response?.data?.error?.details;
+    const firstValidationMsg =
+      Array.isArray(details) && details.length > 0 && details[0]?.message
+        ? details[0].message
+        : undefined;
+    const serverMessage = firstValidationMsg || error.response?.data?.error?.message;
     const fallbackMessage = error.message || 'An unexpected network error occurred';
     const cleanError = new Error(serverMessage || fallbackMessage);
     (cleanError as any).status = error.response?.status;
     (cleanError as any).code = error.response?.data?.error?.code;
-    (cleanError as any).details = error.response?.data?.error?.details;
+    (cleanError as any).details = details;
 
     return Promise.reject(cleanError);
   }

@@ -47,8 +47,10 @@ export interface UserRegisterRequest {
   role?: UserRole;
   phone_number?: string;
   department?: string;
+  branch?: string;
   degree?: string;
   academic_year?: number;
+  graduation_year?: number;
 }
 
 export interface ApiResponse<T = any> {

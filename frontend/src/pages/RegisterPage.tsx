@@ -37,9 +37,10 @@ export const RegisterPage: React.FC = () => {
     } else if (
       !/[A-Z]/.test(formData.password) ||
       !/[a-z]/.test(formData.password) ||
-      !/[0-9]/.test(formData.password)
+      !/[0-9]/.test(formData.password) ||
+      !/[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(formData.password)
     ) {
-      errs.password = 'Must contain uppercase, lowercase, and numeric characters';
+      errs.password = 'Must include uppercase, lowercase, digit, and special character (e.g. @#$!)';
     }
     if (!formData.campusName.trim()) errs.campusName = 'Campus name is required';
 
@@ -53,13 +54,15 @@ export const RegisterPage: React.FC = () => {
 
     setIsLoading(true);
     try {
+      const currentYear = new Date().getFullYear();
+      const gradYear = currentYear + Math.max(0, 4 - Number(formData.academicYear));
       await registerUser({
-        full_name: formData.fullName,
-        email: formData.email,
+        full_name: formData.fullName.trim(),
+        email: formData.email.trim(),
         password: formData.password,
-        campus_name: formData.campusName,
-        department: formData.department,
-        academic_year: Number(formData.academicYear),
+        campus_name: formData.campusName.trim(),
+        branch: formData.department,
+        graduation_year: gradYear,
       });
 
       toastSuccess('Registration successful! Welcome to PlacementPilot.');
@@ -128,7 +131,7 @@ export const RegisterPage: React.FC = () => {
                   if (errors.password) setErrors({ ...errors, password: '' });
                 }}
                 error={errors.password}
-                helperText="Must be at least 8 characters with upper, lower, and digit."
+                helperText="Must be 8+ chars with uppercase, lowercase, digit, and special character."
                 leftIcon={<Lock className="w-4 h-4" />}
                 required
               />

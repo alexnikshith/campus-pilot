@@ -14,38 +14,62 @@ interface AuthContextType {
   refreshProfile: () => Promise<void>;
 }
 
+function normalizeAuthUser(payload: any): AuthUser {
+  if (payload && payload.user && typeof payload.user === 'object') {
+    return {
+      ...payload.user,
+      id: String(payload.user.id),
+      profile: payload.profile ?? payload.user.profile ?? null,
+    };
+  }
+  return {
+    ...payload,
+    id: String(payload.id),
+  };
+}
+
+function getValidStoredToken(): string | null {
+  const raw = localStorage.getItem(TOKEN_STORAGE_KEY);
+  if (!raw || raw === 'undefined' || raw === 'null') {
+    if (raw) localStorage.removeItem(TOKEN_STORAGE_KEY);
+    return null;
+  }
+  return raw;
+}
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<AuthUser | null>(() => {
     try {
       const savedUser = localStorage.getItem(USER_STORAGE_KEY);
-      return savedUser ? JSON.parse(savedUser) : null;
+      if (!savedUser || savedUser === 'undefined') return null;
+      return normalizeAuthUser(JSON.parse(savedUser));
     } catch {
       return null;
     }
   });
 
-  const [token, setToken] = useState<string | null>(() => {
-    return localStorage.getItem(TOKEN_STORAGE_KEY);
-  });
+  const [token, setToken] = useState<string | null>(() => getValidStoredToken());
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   // Validate or refresh active profile on mount if token exists
   const refreshProfile = useCallback(async () => {
-    const activeToken = localStorage.getItem(TOKEN_STORAGE_KEY);
+    const activeToken = getValidStoredToken();
     if (!activeToken) {
       setUser(null);
+      setToken(null);
       setIsLoading(false);
       return;
     }
 
     try {
-      const response = await apiClient.get<ApiResponse<AuthUser>>('/auth/me');
+      const response = await apiClient.get<ApiResponse<any>>('/auth/me');
       if (response.data && response.data.data) {
-        setUser(response.data.data);
-        localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(response.data.data));
+        const normalized = normalizeAuthUser(response.data.data);
+        setUser(normalized);
+        localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(normalized));
       }
     } catch {
       // In case token is invalid, clear credentials
@@ -72,24 +96,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [refreshProfile]);
 
+  const hydrateSessionFromToken = async (accessToken: string) => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, accessToken);
+    setToken(accessToken);
+
+    const meResponse = await apiClient.get<ApiResponse<any>>('/auth/me', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+
+    const userData = normalizeAuthUser(meResponse.data.data);
+    localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userData));
+    setUser(userData);
+  };
+
   const login = async (credentials: UserLoginRequest) => {
     setIsLoading(true);
     try {
       const response = await apiClient.post<ApiResponse<TokenResponse>>('/auth/login', credentials);
-      const tokenData = response.data.data;
-      const accessToken = tokenData.access_token;
-
-      localStorage.setItem(TOKEN_STORAGE_KEY, accessToken);
-      setToken(accessToken);
-
-      // Immediately fetch user profile with the newly set token
-      const meResponse = await apiClient.get<ApiResponse<AuthUser>>('/auth/me', {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
-
-      const userData = meResponse.data.data;
-      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userData));
-      setUser(userData);
+      const accessToken = response.data.data?.access_token;
+      if (!accessToken) {
+        throw new Error('Login succeeded but no access token was returned by the server.');
+      }
+      await hydrateSessionFromToken(accessToken);
     } finally {
       setIsLoading(false);
     }
@@ -98,21 +126,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const register = async (payload: UserRegisterRequest) => {
     setIsLoading(true);
     try {
-      const response = await apiClient.post<ApiResponse<TokenResponse>>('/auth/register', payload);
-      const tokenData = response.data.data;
-      const accessToken = tokenData.access_token;
+      const response = await apiClient.post<ApiResponse<any>>('/auth/register', payload);
+      const maybeToken = response.data.data?.access_token;
 
-      localStorage.setItem(TOKEN_STORAGE_KEY, accessToken);
-      setToken(accessToken);
+      if (maybeToken) {
+        await hydrateSessionFromToken(maybeToken);
+        return;
+      }
 
-      // Fetch newly created user profile
-      const meResponse = await apiClient.get<ApiResponse<AuthUser>>('/auth/me', {
-        headers: { Authorization: `Bearer ${accessToken}` },
+      // Backend /auth/register returns UserResponse; sign in immediately to obtain a real JWT
+      const loginResp = await apiClient.post<ApiResponse<TokenResponse>>('/auth/login', {
+        email: payload.email,
+        password: payload.password,
       });
-
-      const userData = meResponse.data.data;
-      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userData));
-      setUser(userData);
+      const accessToken = loginResp.data.data?.access_token;
+      if (!accessToken) {
+        throw new Error('Account created! Please sign in on the login page.');
+      }
+      await hydrateSessionFromToken(accessToken);
     } finally {
       setIsLoading(false);
     }
