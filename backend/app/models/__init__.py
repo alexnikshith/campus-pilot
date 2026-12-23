@@ -31,6 +31,7 @@ from app.models.community import (
     TeamRequest
 )
 from app.models.facility import FacilityTicket
+from app.models.coding import CodingProgress, CodingSubmission
 
 __all__ = [
     "Base",
@@ -60,4 +61,6 @@ __all__ = [
     "CommunityPost",
     "TeamRequest",
     "FacilityTicket",
+    "CodingProgress",
+    "CodingSubmission",
 ]

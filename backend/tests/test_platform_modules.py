@@ -133,6 +133,27 @@ def two_sum(nums, target):
     assert res["verdict"] == "Accepted"
     assert res["passed_count"] == res["total_count"]
 
+    # Verify persistence in DB (progress + submission history + saved draft)
+    detail_resp = client.get("/api/v1/coding/problems/two-sum", headers=headers)
+    assert detail_resp.status_code == 200
+    assert detail_resp.json()["data"]["solved"] is True
+    assert detail_resp.json()["data"]["attempts_count"] == 1
+    assert "def two_sum" in detail_resp.json()["data"]["saved_code"]
+
+    subs_resp = client.get("/api/v1/coding/problems/two-sum/submissions", headers=headers)
+    assert subs_resp.status_code == 200
+    assert len(subs_resp.json()["data"]) == 1
+    assert subs_resp.json()["data"][0]["verdict"] == "Accepted"
+
+    draft_resp = client.put(
+        "/api/v1/coding/problems/binary-search/draft",
+        json={"language": "python", "source_code": "def binary_search(nums, target):\n    return 0\n"},
+        headers=headers,
+    )
+    assert draft_resp.status_code == 200
+    bs_detail = client.get("/api/v1/coding/problems/binary-search", headers=headers).json()["data"]
+    assert "return 0" in bs_detail["saved_code"]
+
     # Security policy blocks unsafe import
     bad_code = "import os\ndef two_sum(nums, target): return os.listdir('.')"
     sec_resp = client.post(

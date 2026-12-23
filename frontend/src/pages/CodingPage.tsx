@@ -43,7 +43,9 @@ export const CodingPage: React.FC = () => {
       if (!selected && list.length > 0) {
         const detail = await codingService.getProblem(list[0].id);
         setSelected(detail);
-        setCode(detail.starter_code.python || '');
+        const restoredLang = (detail.saved_language as 'python' | 'javascript' | 'java' | 'cpp') || 'python';
+        setLanguage(restoredLang);
+        setCode(detail.saved_code ?? detail.starter_code[restoredLang] ?? detail.starter_code.python ?? '');
       }
     } catch {
       toastError('Failed to load coding problem catalog.');
@@ -60,11 +62,23 @@ export const CodingPage: React.FC = () => {
     try {
       const detail = await codingService.getProblem(id);
       setSelected(detail);
-      setCode(detail.starter_code[language] || detail.starter_code.python || '');
+      const restoredLang = (detail.saved_language as 'python' | 'javascript' | 'java' | 'cpp') || language;
+      setLanguage(restoredLang);
+      setCode(detail.saved_code ?? detail.starter_code[restoredLang] ?? detail.starter_code.python ?? '');
       setResult(null);
       setShowHints(false);
     } catch {
       toastError('Could not load problem details.');
+    }
+  };
+
+  const handleSaveDraft = async () => {
+    if (!selected) return;
+    try {
+      await codingService.saveDraft(selected.id, { language, source_code: code });
+      toastSuccess('Code draft saved permanently to database!');
+    } catch {
+      toastError('Failed to save code draft.');
     }
   };
 
@@ -261,6 +275,9 @@ export const CodingPage: React.FC = () => {
                       </select>
                     </div>
                     <div className="flex items-center gap-2">
+                      <Button variant="ghost" size="sm" onClick={handleSaveDraft}>
+                        Save Draft
+                      </Button>
                       <Button variant="outline" size="sm" isLoading={running} leftIcon={<Play className="w-3.5 h-3.5" />} onClick={() => handleExecute('run')}>
                         Run Samples
                       </Button>

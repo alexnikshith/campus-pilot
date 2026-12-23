@@ -7,6 +7,7 @@ import {
   CodeExecutionResult,
   CodingProblemDetail,
   CodingProblemSummary,
+  CodingSubmissionRecord,
   CommunityPostRecord,
   DashboardSummaryRecord,
   FacilityTicketRecord,
@@ -86,6 +87,13 @@ export const codingService = {
     payload: { language: string; source_code: string; mode: 'run' | 'submit' }
   ): Promise<CodeExecutionResult> {
     const res = await apiClient.post<ApiResponse<CodeExecutionResult>>(`/coding/problems/${id}/run`, payload);
+    return res.data.data;
+  },
+  async saveDraft(id: string, payload: { language: string; source_code: string }): Promise<void> {
+    await apiClient.put(`/coding/problems/${id}/draft`, payload);
+  },
+  async listSubmissions(id: string): Promise<CodingSubmissionRecord[]> {
+    const res = await apiClient.get<ApiResponse<CodingSubmissionRecord[]>>(`/coding/problems/${id}/submissions`);
     return res.data.data;
   },
 };

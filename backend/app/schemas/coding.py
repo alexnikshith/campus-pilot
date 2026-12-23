@@ -1,5 +1,6 @@
-from typing import List, Dict, Optional, Any
-from pydantic import BaseModel, Field
+from datetime import datetime
+from typing import List, Dict, Optional
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class CodingTestCasePublic(BaseModel):
@@ -16,6 +17,8 @@ class CodingProblemSummary(BaseModel):
     acceptance_rate: float
     tags: List[str] = Field(default_factory=list)
     solved: bool = False
+    attempts_count: int = 0
+    best_runtime_ms: Optional[float] = None
 
 
 class CodingProblemDetail(CodingProblemSummary):
@@ -24,9 +27,31 @@ class CodingProblemDetail(CodingProblemSummary):
     function_name: str
     examples: List[CodingTestCasePublic]
     starter_code: Dict[str, str]
+    saved_code: Optional[str] = None
+    saved_language: Optional[str] = None
     hints: List[str] = Field(default_factory=list)
     optimal_complexity: Dict[str, str]
     total_test_cases: int
+
+
+class CodeDraftSaveRequest(BaseModel):
+    language: str = Field(default="python", pattern="^(python|javascript|java|cpp)$")
+    source_code: str = Field(min_length=0, max_length=25000)
+
+
+class CodingSubmissionRecord(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    problem_id: str
+    language: str
+    mode: str
+    source_code: str
+    verdict: str
+    passed_count: int
+    total_count: int
+    runtime_ms: float
+    created_at: datetime
 
 
 class CodeExecutionRequest(BaseModel):

@@ -3,13 +3,19 @@ import json
 import subprocess
 import sys
 import time
-from typing import Any, Dict, List, Optional, Set
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 from app.core.exceptions import EntityNotFoundException
+from app.models.coding import CodingProgress, CodingSubmission
 from app.schemas.coding import (
+    CodeDraftSaveRequest,
     CodeExecutionRequest,
     CodeExecutionResponse,
     CodingProblemDetail,
     CodingProblemSummary,
+    CodingSubmissionRecord,
     CodingTestCasePublic,
     TestCaseResult,
 )
@@ -355,8 +361,7 @@ PROBLEMS: List[Dict[str, Any]] = [
     },
 ]
 
-# Track solved problem IDs per user in-process (non-destructive; no DB schema migration required)
-_USER_SOLVED: Dict[int, Set[str]] = {}
+# All coding progress and submissions are persisted in PostgreSQL (coding_progress & coding_submissions).
 
 
 def _validate_python_ast(source_code: str) -> Optional[str]:
@@ -403,14 +408,85 @@ class CodingService:
                 return p
         raise EntityNotFoundException("CodingProblem", problem_id)
 
+    def _get_progress_map(self, db: Session, user_id: int) -> Dict[str, CodingProgress]:
+        rows = db.scalars(select(CodingProgress).where(CodingProgress.user_id == user_id)).all()
+        return {r.problem_id: r for r in rows}
+
+    def _upsert_progress(self, db: Session, user_id: int, problem_id: str) -> CodingProgress:
+        prog = db.scalar(
+            select(CodingProgress).where(
+                CodingProgress.user_id == user_id,
+                CodingProgress.problem_id == problem_id,
+            )
+        )
+        if not prog:
+            prog = CodingProgress(user_id=user_id, problem_id=problem_id, attempts_count=0, is_solved=False)
+            db.add(prog)
+            db.flush()
+        return prog
+
+    def _record_execution(
+        self,
+        db: Session,
+        user_id: int,
+        problem_id: str,
+        req: CodeExecutionRequest,
+        resp: CodeExecutionResponse,
+    ) -> CodeExecutionResponse:
+        sub = CodingSubmission(
+            user_id=user_id,
+            problem_id=problem_id,
+            language=req.language,
+            mode=req.mode,
+            source_code=req.source_code,
+            verdict=resp.verdict,
+            passed_count=resp.passed_count,
+            total_count=resp.total_count,
+            runtime_ms=resp.runtime_ms,
+        )
+        db.add(sub)
+        prog = self._upsert_progress(db, user_id, problem_id)
+        prog.attempts_count += 1
+        prog.last_language = req.language
+        prog.last_code = req.source_code
+        prog.updated_at = datetime.now(timezone.utc)
+        if resp.verdict == "Accepted" and req.mode == "submit":
+            prog.is_solved = True
+            if not prog.solved_at:
+                prog.solved_at = datetime.now(timezone.utc)
+            if prog.best_runtime_ms is None or resp.runtime_ms < prog.best_runtime_ms:
+                prog.best_runtime_ms = resp.runtime_ms
+        db.commit()
+        return resp
+
+    def save_draft(self, db: Session, user_id: int, problem_id: str, req: CodeDraftSaveRequest) -> dict:
+        self._find_problem(problem_id)
+        prog = self._upsert_progress(db, user_id, problem_id)
+        prog.last_language = req.language
+        prog.last_code = req.source_code
+        prog.updated_at = datetime.now(timezone.utc)
+        db.commit()
+        return {"problem_id": problem_id, "language": prog.last_language, "saved": True}
+
+    def list_submissions(self, db: Session, user_id: int, problem_id: str) -> List[CodingSubmissionRecord]:
+        self._find_problem(problem_id)
+        rows = db.scalars(
+            select(CodingSubmission)
+            .where(CodingSubmission.user_id == user_id, CodingSubmission.problem_id == problem_id)
+            .order_by(CodingSubmission.created_at.desc(), CodingSubmission.id.desc())
+            .limit(25)
+        ).all()
+        return [CodingSubmissionRecord.model_validate(r) for r in rows]
+
     def list_problems(
         self,
+        db: Session,
         user_id: int,
         difficulty: Optional[str] = None,
         topic: Optional[str] = None,
         search: Optional[str] = None,
     ) -> List[CodingProblemSummary]:
-        solved = _USER_SOLVED.get(user_id, set())
+        prog_map = self._get_progress_map(db, user_id)
         results: List[CodingProblemSummary] = []
         for p in PROBLEMS:
             if difficulty and difficulty.lower() != "all" and p["difficulty"].lower() != difficulty.lower():
@@ -421,6 +497,7 @@ class CodingService:
                 q = search.lower()
                 if q not in p["title"].lower() and q not in p["topic"].lower() and not any(q in t.lower() for t in p["tags"]):
                     continue
+            prog = prog_map.get(p["id"])
             results.append(
                 CodingProblemSummary(
                     id=p["id"],
@@ -429,14 +506,21 @@ class CodingService:
                     topic=p["topic"],
                     acceptance_rate=p["acceptance_rate"],
                     tags=p["tags"],
-                    solved=(p["id"] in solved),
+                    solved=bool(prog.is_solved) if prog else False,
+                    attempts_count=prog.attempts_count if prog else 0,
+                    best_runtime_ms=prog.best_runtime_ms if prog else None,
                 )
             )
         return results
 
-    def get_problem_detail(self, user_id: int, problem_id: str) -> CodingProblemDetail:
+    def get_problem_detail(self, db: Session, user_id: int, problem_id: str) -> CodingProblemDetail:
         p = self._find_problem(problem_id)
-        solved = _USER_SOLVED.get(user_id, set())
+        prog = db.scalar(
+            select(CodingProgress).where(
+                CodingProgress.user_id == user_id,
+                CodingProgress.problem_id == problem_id,
+            )
+        )
         public_examples = [
             CodingTestCasePublic(
                 input_display=", ".join(repr(a) for a in tc["args"]),
@@ -453,12 +537,16 @@ class CodingService:
             topic=p["topic"],
             acceptance_rate=p["acceptance_rate"],
             tags=p["tags"],
-            solved=(p["id"] in solved),
+            solved=bool(prog.is_solved) if prog else False,
+            attempts_count=prog.attempts_count if prog else 0,
+            best_runtime_ms=prog.best_runtime_ms if prog else None,
             description=p["description"],
             constraints=p["constraints"],
             function_name=p["function_name"],
             examples=public_examples,
             starter_code=p["starter_code"],
+            saved_code=prog.last_code if prog else None,
+            saved_language=prog.last_language if prog else None,
             hints=p["hints"],
             optimal_complexity=p["optimal_complexity"],
             total_test_cases=len(p["test_cases"]),
@@ -466,6 +554,7 @@ class CodingService:
 
     def execute_code(
         self,
+        db: Session,
         user_id: int,
         problem_id: str,
         req: CodeExecutionRequest,
@@ -595,8 +684,6 @@ class CodingService:
         results = [TestCaseResult(**r) for r in out.get("results", [])]
         passed_count = sum(1 for r in results if r.passed)
         all_passed = passed_count == len(cases) and len(cases) > 0
-        if all_passed and req.mode == "submit":
-            _USER_SOLVED.setdefault(user_id, set()).add(problem_id)
 
         verdict = "Accepted" if all_passed else "Wrong Answer"
         if any(r.error for r in results):
@@ -610,7 +697,7 @@ class CodingService:
         else:
             feedback = f"Passed {passed_count}/{len(cases)} test cases. Review failing cases and edge conditions."
 
-        return CodeExecutionResponse(
+        resp = CodeExecutionResponse(
             problem_id=problem_id,
             language=req.language,
             verdict=verdict,
@@ -621,6 +708,7 @@ class CodingService:
             feedback=feedback,
             test_results=results,
         )
+        return self._record_execution(db, user_id, problem_id, req, resp)
 
 
 coding_service = CodingService()

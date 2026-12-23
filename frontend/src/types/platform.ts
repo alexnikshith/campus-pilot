@@ -67,9 +67,26 @@ export interface CodingProblemDetail extends CodingProblemSummary {
   function_name: string;
   examples: CodingTestCasePublic[];
   starter_code: Record<string, string>;
+  saved_code?: string | null;
+  saved_language?: string | null;
+  attempts_count?: number;
+  best_runtime_ms?: number | null;
   hints: string[];
   optimal_complexity: { time: string; space: string };
   total_test_cases: number;
+}
+
+export interface CodingSubmissionRecord {
+  id: number;
+  problem_id: string;
+  language: string;
+  mode: string;
+  source_code: string;
+  verdict: string;
+  passed_count: number;
+  total_count: number;
+  runtime_ms: number;
+  created_at: string;
 }
 
 export interface TestCaseResult {
