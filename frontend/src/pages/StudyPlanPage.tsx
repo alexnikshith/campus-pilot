@@ -103,9 +103,12 @@ export const StudyPlanPage: React.FC = () => {
     }
   };
 
-  const handleAddTask = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!plan || !taskTitle.trim() || !taskTopic.trim()) return;
+  const handleAddTask = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!plan || !taskTitle.trim() || !taskTopic.trim()) {
+      toastError('Enter both a task title and topic.');
+      return;
+    }
     setSavingTask(true);
     try {
       await studyPlanService.addTask(plan.id, {

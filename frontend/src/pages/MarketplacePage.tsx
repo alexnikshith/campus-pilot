@@ -89,8 +89,8 @@ export const MarketplacePage: React.FC = () => {
     }
   };
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCreate = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     if (title.trim().length < 3 || desc.trim().length < 10) {
       toastError('Please provide a clear title (3+ chars) and description (10+ chars).');
       return;

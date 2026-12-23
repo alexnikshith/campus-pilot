@@ -45,8 +45,12 @@ export const HostelPage: React.FC = () => {
     loadData();
   }, [loadData]);
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCreate = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!title.trim() || !room.trim() || !description.trim()) {
+      toastError('Please fill in title, room/location, and description.');
+      return;
+    }
     setSaving(true);
     try {
       await facilityService.createTicket({

@@ -59,6 +59,8 @@ export const ProfilePage: React.FC = () => {
 
   // User Contact Info
   const [fullName, setFullName] = useState(user?.full_name || '');
+  const [campusName, setCampusName] = useState(user?.campus_name || '');
+  const [campusSuggestions, setCampusSuggestions] = useState<string[]>([]);
   const [phoneNumber, setPhoneNumber] = useState(user?.phone_number || '');
   const [bio, setBio] = useState(user?.bio || '');
 
@@ -91,6 +93,7 @@ export const ProfilePage: React.FC = () => {
       setRoomNumber(profileData.room_number || '');
       setPreferredLocations(profileData.preferred_locations || []);
       setFullName(profileData.user.full_name || '');
+      setCampusName(profileData.user.campus_name || '');
       setPhoneNumber(profileData.user.phone_number || '');
       setBio(profileData.user.bio || '');
     } catch {
@@ -99,6 +102,15 @@ export const ProfilePage: React.FC = () => {
       setIsLoading(false);
     }
   }, [toastError]);
+
+  useEffect(() => {
+    apiClient
+      .get('/profile/campuses')
+      .then((res) => {
+        if (Array.isArray(res.data?.data)) setCampusSuggestions(res.data.data);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     loadProfile();
@@ -130,9 +142,34 @@ export const ProfilePage: React.FC = () => {
         bio,
       });
 
-      setProfile(updated);
+      const cleanName = fullName.trim();
+      const cleanCampus = campusName.trim();
+      if (
+        cleanName &&
+        cleanCampus &&
+        (cleanName !== profile?.user.full_name || cleanCampus !== profile?.user.campus_name)
+      ) {
+        await apiClient.put('/auth/me', {
+          full_name: cleanName,
+          campus_name: cleanCampus,
+        });
+      }
+
+      setProfile(
+        cleanName || cleanCampus
+          ? {
+              ...updated,
+              user: {
+                ...updated.user,
+                full_name: cleanName || updated.user.full_name,
+                campus_name: cleanCampus || updated.user.campus_name,
+              },
+            }
+          : updated
+      );
       updateUser({
-        full_name: fullName,
+        full_name: cleanName || fullName,
+        campus_name: cleanCampus || campusName,
         phone_number: phoneNumber,
         bio,
       });
@@ -403,11 +440,10 @@ export const ProfilePage: React.FC = () => {
                           key={role}
                           type="button"
                           onClick={() => toggleTargetRole(role)}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all select-none cursor-pointer border ${
-                            isSelected
-                              ? 'bg-brand-600 text-slate-100 border-brand-500 shadow-md shadow-brand-500/20'
-                              : 'bg-slate-900 text-slate-300 border-slate-700/80 hover:bg-slate-800'
-                          }`}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all select-none cursor-pointer border ${isSelected
+                            ? 'bg-brand-600 text-slate-100 border-brand-500 shadow-md shadow-brand-500/20'
+                            : 'bg-slate-900 text-slate-300 border-slate-700/80 hover:bg-slate-800'
+                            }`}
                         >
                           {isSelected && '✓ '}
                           {role}
@@ -555,11 +591,10 @@ export const ProfilePage: React.FC = () => {
                           key={loc}
                           type="button"
                           onClick={() => toggleLocation(loc)}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all select-none cursor-pointer border ${
-                            isSelected
-                              ? 'bg-brand-600 text-slate-100 border-brand-500'
-                              : 'bg-slate-900 text-slate-300 border-slate-700/80 hover:bg-slate-800'
-                          }`}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all select-none cursor-pointer border ${isSelected
+                            ? 'bg-brand-600 text-slate-100 border-brand-500'
+                            : 'bg-slate-900 text-slate-300 border-slate-700/80 hover:bg-slate-800'
+                            }`}
                         >
                           {isSelected && '✓ '}
                           {loc}
@@ -599,6 +634,23 @@ export const ProfilePage: React.FC = () => {
                     value={phoneNumber}
                     onChange={(e) => setPhoneNumber(e.target.value)}
                   />
+                </div>
+
+                <div>
+                  <Input
+                    label="Campus / Institution Name"
+                    value={campusName}
+                    onChange={(e) => setCampusName(e.target.value)}
+                    list="profile-campus-options"
+                    placeholder="e.g., Amrita Vishwa Vidyapeetham, Coimbatore"
+                    helperText="Controls your single-campus Marketplace, Community, and Hostel scope."
+                    required
+                  />
+                  <datalist id="profile-campus-options">
+                    {campusSuggestions.map((c) => (
+                      <option key={c} value={c} />
+                    ))}
+                  </datalist>
                 </div>
 
                 <div className="space-y-1.5">

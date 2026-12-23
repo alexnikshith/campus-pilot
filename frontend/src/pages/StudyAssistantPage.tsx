@@ -74,10 +74,10 @@ export const StudyAssistantPage: React.FC = () => {
     }
   };
 
-  const handleCreateText = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (newContent.trim().length < 40) {
-      toastError('Enter at least 40 characters of lecture notes.');
+  const handleCreateText = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!newTitle.trim() || newContent.trim().length < 40) {
+      toastError('Enter a note title and at least 40 characters of lecture notes.');
       return;
     }
     setBusy(true);

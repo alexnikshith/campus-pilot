@@ -3,7 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { GraduationCap, Mail, Lock, ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { Button, Input, Card, CardContent } from '../components/ui';
+import { Button, Input, Card, CardContent, Modal } from '../components/ui';
 
 export const LoginPage: React.FC = () => {
   const { login } = useAuth();
@@ -14,6 +14,7 @@ export const LoginPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [showForgotModal, setShowForgotModal] = useState(false);
   const [formErrors, setFormErrors] = useState<{ email?: string; password?: string }>({});
 
   const from = (location.state as any)?.from?.pathname || '/dashboard';
@@ -108,7 +109,13 @@ export const LoginPage: React.FC = () => {
               />
 
               <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-400">Forgot credentials? Contact campus TPO.</span>
+                <button
+                  type="button"
+                  onClick={() => setShowForgotModal(true)}
+                  className="text-slate-400 hover:text-brand-400 transition-colors underline-offset-2 hover:underline"
+                >
+                  Forgot credentials? Contact campus TPO.
+                </button>
               </div>
 
               <Button
@@ -154,6 +161,29 @@ export const LoginPage: React.FC = () => {
           </Link>
         </p>
       </div>
+
+      <Modal
+        isOpen={showForgotModal}
+        onClose={() => setShowForgotModal(false)}
+        title="Password & Account Help"
+        description="Institutional account recovery steps"
+        footer={
+          <div className="flex justify-end w-full">
+            <Button variant="primary" size="sm" onClick={() => setShowForgotModal(false)}>
+              Got it
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-3 text-xs text-slate-300 leading-relaxed">
+          <p>
+            For security, PlacementPilot accounts are scoped to your campus directory. If you forgot your password, contact your campus <strong className="text-slate-100">Training & Placement Officer (TPO)</strong> or platform administrator with your registered college email.
+          </p>
+          <p>
+            Once logged in, you can rotate your password anytime from <strong className="text-brand-400">Profile → Password</strong>.
+          </p>
+        </div>
+      </Modal>
     </div>
   );
 };

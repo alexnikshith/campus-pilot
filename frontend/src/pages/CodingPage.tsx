@@ -2,20 +2,23 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   CheckCircle2,
   Code2,
+  History,
   Lightbulb,
   Play,
+  RotateCcw,
   Send,
   Terminal,
   XCircle,
   Search,
 } from 'lucide-react';
-import { Badge, Button, Card, CardContent, Skeleton } from '../components/ui';
+import { Badge, Button, Card, CardContent, Modal, Skeleton } from '../components/ui';
 import { useToast } from '../context/ToastContext';
 import { codingService } from '../services/platformService';
 import {
   CodeExecutionResult,
   CodingProblemDetail,
   CodingProblemSummary,
+  CodingSubmissionRecord,
 } from '../types/platform';
 
 export const CodingPage: React.FC = () => {
@@ -31,6 +34,9 @@ export const CodingPage: React.FC = () => {
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<CodeExecutionResult | null>(null);
   const [showHints, setShowHints] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [submissions, setSubmissions] = useState<CodingSubmissionRecord[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
 
   const loadProblems = useCallback(async () => {
     setLoadingList(true);
@@ -80,6 +86,27 @@ export const CodingPage: React.FC = () => {
     } catch {
       toastError('Failed to save code draft.');
     }
+  };
+
+  const handleOpenHistory = async () => {
+    if (!selected) return;
+    setShowHistory(true);
+    setLoadingHistory(true);
+    try {
+      const list = await codingService.listSubmissions(selected.id);
+      setSubmissions(list);
+    } catch {
+      toastError('Could not load submission history.');
+    } finally {
+      setLoadingHistory(false);
+    }
+  };
+
+  const handleResetCode = () => {
+    if (!selected) return;
+    setCode(selected.starter_code[language] || selected.starter_code.python || '');
+    setResult(null);
+    toastSuccess('Editor reset to starter template.');
   };
 
   const handleLanguageChange = (lang: 'python' | 'javascript' | 'java' | 'cpp') => {
@@ -274,7 +301,13 @@ export const CodingPage: React.FC = () => {
                         <option value="cpp">C++</option>
                       </select>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button variant="ghost" size="sm" leftIcon={<History className="w-3.5 h-3.5" />} onClick={handleOpenHistory}>
+                        History
+                      </Button>
+                      <Button variant="ghost" size="sm" leftIcon={<RotateCcw className="w-3.5 h-3.5" />} onClick={handleResetCode}>
+                        Reset
+                      </Button>
                       <Button variant="ghost" size="sm" onClick={handleSaveDraft}>
                         Save Draft
                       </Button>
@@ -343,6 +376,66 @@ export const CodingPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* Submission History Modal */}
+      <Modal
+        isOpen={showHistory}
+        onClose={() => setShowHistory(false)}
+        size="lg"
+        title={`Submission History${selected ? ` — ${selected.title}` : ''}`}
+        description="Restore code from any past run or submission stored in the database."
+        footer={
+          <div className="flex justify-end w-full">
+            <Button variant="outline" size="sm" onClick={() => setShowHistory(false)}>
+              Close
+            </Button>
+          </div>
+        }
+      >
+        {loadingHistory ? (
+          <Skeleton className="h-32 w-full rounded-xl" />
+        ) : submissions.length === 0 ? (
+          <p className="text-xs text-slate-400 text-center py-8">
+            No saved submissions yet for this problem. Run or submit your code to record history.
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {submissions.map((sub) => (
+              <div
+                key={sub.id}
+                className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant={sub.verdict === 'Accepted' ? 'success' : sub.verdict === 'Reviewed' ? 'brand' : 'danger'}>
+                      {sub.verdict}
+                    </Badge>
+                    <Badge variant="outline" className="capitalize">{sub.language}</Badge>
+                    <Badge variant="default" className="capitalize">{sub.mode}</Badge>
+                  </div>
+                  <p className="text-[11px] text-slate-400">
+                    {sub.passed_count}/{sub.total_count} passed • {sub.runtime_ms} ms •{' '}
+                    {new Date(sub.created_at).toLocaleString()}
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const lang = (sub.language as 'python' | 'javascript' | 'java' | 'cpp') || 'python';
+                    setLanguage(lang);
+                    setCode(sub.source_code);
+                    setShowHistory(false);
+                    toastSuccess('Loaded code from submission history.');
+                  }}
+                >
+                  Load Code
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

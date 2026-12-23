@@ -25,6 +25,11 @@ export const CommunityPage: React.FC = () => {
   const [teamRoles, setTeamRoles] = useState('');
   const [teamDesc, setTeamDesc] = useState('');
 
+  const [showClubModal, setShowClubModal] = useState(false);
+  const [clubName, setClubName] = useState('');
+  const [clubCategory, setClubCategory] = useState('technical');
+  const [clubDesc, setClubDesc] = useState('');
+
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
@@ -57,8 +62,12 @@ export const CommunityPage: React.FC = () => {
     }
   };
 
-  const handleCreatePost = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCreatePost = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!postTitle.trim() || !postContent.trim()) {
+      toastError('Please enter both a title and post content.');
+      return;
+    }
     try {
       await communityService.createPost({
         post_type: postType,
@@ -77,11 +86,33 @@ export const CommunityPage: React.FC = () => {
     }
   };
 
-  const handleCreateTeam = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCreateClub = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (clubName.trim().length < 3 || clubDesc.trim().length < 10) {
+      toastError('Enter a club name (3+ chars) and description (10+ chars).');
+      return;
+    }
+    try {
+      await communityService.createClub({
+        name: clubName.trim(),
+        category: clubCategory,
+        description: clubDesc.trim(),
+      });
+      setShowClubModal(false);
+      setClubName('');
+      setClubDesc('');
+      toastSuccess('Campus club created!');
+      loadData();
+    } catch {
+      toastError('Failed to create club.');
+    }
+  };
+
+  const handleCreateTeam = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     const roles = teamRoles.split(',').map((r) => r.trim()).filter(Boolean);
-    if (roles.length === 0) {
-      toastError('Enter at least one required role.');
+    if (!teamEvent.trim() || roles.length === 0) {
+      toastError('Enter the event name and at least one required role.');
       return;
     }
     try {
@@ -113,7 +144,10 @@ export const CommunityPage: React.FC = () => {
           </div>
           <p className="text-sm text-slate-400">Discover campus clubs, share project showcases, and find hackathon teammates.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" leftIcon={<Plus className="w-4 h-4" />} onClick={() => setShowClubModal(true)}>
+            Create Club
+          </Button>
           <Button variant="outline" size="sm" leftIcon={<UserPlus className="w-4 h-4" />} onClick={() => setShowTeamModal(true)}>
             Find Teammates
           </Button>
@@ -269,6 +303,28 @@ export const CommunityPage: React.FC = () => {
           <Input label="Event / Project Name" required value={teamEvent} onChange={(e) => setTeamEvent(e.target.value)} placeholder="e.g., Smart India Hackathon 2026" />
           <Input label="Roles Needed (comma separated)" required value={teamRoles} onChange={(e) => setTeamRoles(e.target.value)} placeholder="Frontend, ML Engineer, UI/UX" />
           <textarea value={teamDesc} onChange={(e) => setTeamDesc(e.target.value)} rows={3} placeholder="Describe what you're building..." className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs text-slate-100" />
+        </form>
+      </Modal>
+      {/* Create Club Modal */}
+      <Modal
+        isOpen={showClubModal}
+        onClose={() => setShowClubModal(false)}
+        title="Create Campus Club"
+        footer={<div className="flex justify-end gap-2 w-full"><Button variant="outline" size="sm" onClick={() => setShowClubModal(false)}>Cancel</Button><Button variant="primary" size="sm" onClick={handleCreateClub}>Create Club</Button></div>}
+      >
+        <form onSubmit={handleCreateClub} className="space-y-3">
+          <Input label="Club Name" required value={clubName} onChange={(e) => setClubName(e.target.value)} placeholder="e.g., Systems & Cloud Guild" />
+          <div>
+            <label className="block text-xs font-semibold text-slate-300 mb-1.5">Category</label>
+            <select value={clubCategory} onChange={(e) => setClubCategory(e.target.value)} className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-100">
+              <option value="technical">Technical</option>
+              <option value="cultural">Cultural</option>
+              <option value="sports">Sports</option>
+              <option value="entrepreneurship">Entrepreneurship</option>
+              <option value="research">Research</option>
+            </select>
+          </div>
+          <textarea value={clubDesc} onChange={(e) => setClubDesc(e.target.value)} rows={3} placeholder="What does this club build, host, or explore?" className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs text-slate-100" />
         </form>
       </Modal>
     </div>
