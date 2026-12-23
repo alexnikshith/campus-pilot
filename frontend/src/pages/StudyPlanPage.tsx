@@ -150,7 +150,7 @@ export const StudyPlanPage: React.FC = () => {
             <span className="p-2 rounded-xl bg-brand-500/10 text-brand-400 border border-brand-500/20">
               <CalendarRange className="w-5 h-5" />
             </span>
-            <h1 className="text-2xl font-bold text-white tracking-tight">
+            <h1 className="text-2xl font-bold text-slate-100 tracking-tight">
               Deterministic Study Planner
             </h1>
           </div>
@@ -179,7 +179,7 @@ export const StudyPlanPage: React.FC = () => {
               <span>Roadmap Progress</span>
               <TrendingUp className="w-4 h-4 text-brand-400" />
             </div>
-            <p className="text-2xl font-black text-white">{stats?.completion_percentage ?? 0}%</p>
+            <p className="text-2xl font-black text-slate-100">{stats?.completion_percentage ?? 0}%</p>
             <div className="w-full h-1.5 bg-slate-800 rounded-full mt-2 overflow-hidden">
               <div
                 className="h-full bg-brand-400 rounded-full transition-all"
@@ -209,7 +209,7 @@ export const StudyPlanPage: React.FC = () => {
               <span>Today&apos;s Load</span>
               <Target className="w-4 h-4 text-amber-400" />
             </div>
-            <p className="text-2xl font-black text-white">
+            <p className="text-2xl font-black text-slate-100">
               {stats?.today_completed_count ?? 0}
               <span className="text-sm text-slate-500 font-medium"> / {stats?.today_tasks_count ?? 0}</span>
             </p>
@@ -241,7 +241,7 @@ export const StudyPlanPage: React.FC = () => {
             <div className="w-14 h-14 mx-auto rounded-2xl bg-brand-500/10 border border-brand-500/20 flex items-center justify-center">
               <CalendarRange className="w-7 h-7 text-brand-400" />
             </div>
-            <h3 className="text-lg font-bold text-white">No Active Study Plan Yet</h3>
+            <h3 className="text-lg font-bold text-slate-100">No Active Study Plan Yet</h3>
             <p className="text-sm text-slate-400 max-w-md mx-auto">
               Generate a personalized daily roadmap prioritized automatically from your latest diagnostic assessment performance and target role.
             </p>
@@ -260,7 +260,7 @@ export const StudyPlanPage: React.FC = () => {
                   <Badge variant="brand">Active Plan</Badge>
                   <Badge variant="outline">{plan.target_role}</Badge>
                 </div>
-                <h2 className="text-lg font-bold text-white">{plan.title}</h2>
+                <h2 className="text-lg font-bold text-slate-100">{plan.title}</h2>
                 <p className="text-xs text-slate-400">
                   {plan.start_date} to {plan.end_date} • {plan.total_tasks} tasks scheduled
                 </p>
@@ -270,7 +270,7 @@ export const StudyPlanPage: React.FC = () => {
                   type="button"
                   onClick={() => setSubjectFilter('all')}
                   className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors ${
-                    subjectFilter === 'all' ? 'bg-brand-400 text-slate-950 font-semibold' : 'bg-slate-800 text-slate-400 hover:text-white'
+                    subjectFilter === 'all' ? 'bg-brand-400 text-white font-semibold' : 'bg-slate-800 text-slate-400 hover:text-slate-100'
                   }`}
                 >
                   All
@@ -281,7 +281,7 @@ export const StudyPlanPage: React.FC = () => {
                     type="button"
                     onClick={() => setSubjectFilter(subj)}
                     className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors ${
-                      subjectFilter === subj ? 'bg-brand-400 text-slate-950 font-semibold' : 'bg-slate-800 text-slate-400 hover:text-white'
+                      subjectFilter === subj ? 'bg-brand-400 text-white font-semibold' : 'bg-slate-800 text-slate-400 hover:text-slate-100'
                     }`}
                   >
                     {subj}
@@ -329,7 +329,7 @@ export const StudyPlanPage: React.FC = () => {
                         </button>
                         <div className="flex-1 min-w-0">
                           <div className="flex flex-wrap items-center gap-2 mb-1">
-                            <h4 className={`text-sm font-semibold ${isDone ? 'line-through text-slate-400' : 'text-white'}`}>
+                            <h4 className={`text-sm font-semibold ${isDone ? 'line-through text-slate-400' : 'text-slate-100'}`}>
                               {task.title}
                             </h4>
                             <Badge variant={isDone ? 'success' : 'brand'}>{task.subject}</Badge>
@@ -414,7 +414,7 @@ export const StudyPlanPage: React.FC = () => {
               <select
                 value={taskSubject}
                 onChange={(e) => setTaskSubject(e.target.value)}
-                className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white"
+                className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-100"
               >
                 {SUBJECT_OPTIONS.map((s) => (
                   <option key={s} value={s}>{s}</option>
@@ -434,7 +434,7 @@ export const StudyPlanPage: React.FC = () => {
               onChange={(e) => setTaskDesc(e.target.value)}
               rows={2}
               placeholder="Optional study notes or checklist..."
-              className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-500"
+              className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-brand-500"
             />
           </div>
         </form>

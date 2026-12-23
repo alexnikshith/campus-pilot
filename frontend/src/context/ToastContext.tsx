@@ -125,13 +125,13 @@ const ToastItem: React.FC<{ toast: Toast; onRemove: (id: string) => void }> = ({
       {icons[toast.type]}
       <div className="flex-1 min-w-0">
         {toast.title && (
-          <h4 className="text-sm font-semibold text-white tracking-tight">{toast.title}</h4>
+          <h4 className="text-sm font-semibold text-slate-100 tracking-tight">{toast.title}</h4>
         )}
         <p className="text-xs text-slate-300 leading-relaxed mt-0.5">{toast.message}</p>
       </div>
       <button
         onClick={() => onRemove(toast.id)}
-        className="text-slate-400 hover:text-white transition-colors p-1 -mr-1 -mt-1 rounded-lg hover:bg-slate-800"
+        className="text-slate-400 hover:text-slate-100 transition-colors p-1 -mr-1 -mt-1 rounded-lg hover:bg-slate-800"
         aria-label="Dismiss notification"
       >
         <X className="w-4 h-4" />

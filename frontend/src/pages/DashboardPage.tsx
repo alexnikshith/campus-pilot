@@ -130,14 +130,14 @@ export const DashboardPage: React.FC = () => {
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
       {/* 1. Hero Welcome & Readiness Overview */}
-      <div className="relative overflow-hidden rounded-3xl bg-slate-900 border border-slate-800 p-6 sm:p-8">
+      <div className="relative overflow-hidden rounded-xl bg-white border border-slate-800 border-t-4 border-t-brand-400 shadow-sm p-6 sm:p-8">
         <div className="relative z-10 max-w-3xl space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-xs font-semibold text-brand-400">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-50 border border-brand-800 text-xs font-semibold text-brand-400">
             <Sparkles className="w-3.5 h-3.5" />
             <span>Campus Scoped: {user?.campus_name || 'Apex Institute of Technology'}</span>
           </div>
 
-          <h1 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
+          <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-100 tracking-tight">
             Welcome back, <span className="text-brand-400">{user?.full_name?.split(' ')[0] || 'Student'}</span>!
           </h1>
 
@@ -171,7 +171,7 @@ export const DashboardPage: React.FC = () => {
               <AlertCircle className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-xs sm:text-sm font-semibold text-white">
+              <p className="text-xs sm:text-sm font-semibold text-slate-100">
                 Placement Profile is {completeness.total_percentage}% Complete
               </p>
               <p className="text-xs text-slate-400">
@@ -196,7 +196,7 @@ export const DashboardPage: React.FC = () => {
           <CardContent className="p-5 flex items-center justify-between">
             <div className="space-y-1">
               <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Readiness Score</p>
-              <h3 className="text-2xl font-bold text-white">{summary ? `${summary.avg_readiness_pct}%` : '—'}</h3>
+              <h3 className="text-2xl font-bold text-slate-100">{summary ? `${summary.avg_readiness_pct}%` : '—'}</h3>
               <p className="text-[11px] text-emerald-400 flex items-center gap-1">
                 <TrendingUp className="w-3 h-3" /> {summary?.focus_subject || 'Take diagnostic'}
               </p>
@@ -211,7 +211,7 @@ export const DashboardPage: React.FC = () => {
           <CardContent className="p-5 flex items-center justify-between">
             <div className="space-y-1">
               <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Assessments Taken</p>
-              <h3 className="text-2xl font-bold text-white">{summary ? summary.assessments_completed : '—'}</h3>
+              <h3 className="text-2xl font-bold text-slate-100">{summary ? summary.assessments_completed : '—'}</h3>
               <p className="text-[11px] text-slate-400">Core Technical Subjects</p>
             </div>
             <div className="w-12 h-12 rounded-2xl bg-brand-500/10 border border-brand-500/20 flex items-center justify-center text-brand-400">
@@ -224,7 +224,7 @@ export const DashboardPage: React.FC = () => {
           <CardContent className="p-5 flex items-center justify-between">
             <div className="space-y-1">
               <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Study Progress</p>
-              <h3 className="text-2xl font-bold text-white">{summary ? `${summary.study_plan_completion_pct}%` : '—'}</h3>
+              <h3 className="text-2xl font-bold text-slate-100">{summary ? `${summary.study_plan_completion_pct}%` : '—'}</h3>
               <p className="text-[11px] text-emerald-400 flex items-center gap-1">
                 <CheckCircle2 className="w-3 h-3" /> {summary ? `${summary.study_tasks_pending} tasks remaining` : 'Generate roadmap'}
               </p>
@@ -239,7 +239,7 @@ export const DashboardPage: React.FC = () => {
           <CardContent className="p-5 flex items-center justify-between">
             <div className="space-y-1">
               <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">ATS & Apps</p>
-              <h3 className="text-lg font-bold text-white truncate max-w-[140px]">{summary ? `${summary.latest_ats_score}/100` : '—'}</h3>
+              <h3 className="text-lg font-bold text-slate-100 truncate max-w-[140px]">{summary ? `${summary.latest_ats_score}/100` : '—'}</h3>
               <p className="text-[11px] text-brand-400">{summary ? `${summary.active_applications_count} tracked apps` : 'Upload resume'}</p>
             </div>
             <div className="w-12 h-12 rounded-2xl bg-brand-500/10 border border-brand-500/20 flex items-center justify-center text-brand-400">
@@ -253,7 +253,7 @@ export const DashboardPage: React.FC = () => {
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-bold text-white tracking-tight">
+            <h2 className="text-lg font-bold text-slate-100 tracking-tight">
               Placement Preparation Engine
             </h2>
             <p className="text-xs text-slate-400">
@@ -268,7 +268,7 @@ export const DashboardPage: React.FC = () => {
             <Card key={module.title} hoverEffect className="flex flex-col justify-between">
               <CardHeader>
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-brand-400 flex items-center justify-center text-slate-950">
+                  <div className="w-10 h-10 rounded-xl bg-brand-400 flex items-center justify-center text-white">
                     <module.icon className="w-5 h-5" />
                   </div>
                   <CardTitle className="text-base">{module.title}</CardTitle>
@@ -295,7 +295,7 @@ export const DashboardPage: React.FC = () => {
       <div className="space-y-4 pt-4">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-bold text-white tracking-tight">
+            <h2 className="text-lg font-bold text-slate-100 tracking-tight">
               Campus Super-App Ecosystem
             </h2>
             <p className="text-xs text-slate-400">
@@ -322,7 +322,7 @@ export const DashboardPage: React.FC = () => {
                     {pillar.badge}
                   </span>
                 </div>
-                <h3 className="text-sm font-semibold text-white group-hover:text-brand-300 transition-colors">
+                <h3 className="text-sm font-semibold text-slate-100 group-hover:text-brand-300 transition-colors">
                   {pillar.title}
                 </h3>
                 <p className="text-[11px] text-slate-400 leading-relaxed line-clamp-3">

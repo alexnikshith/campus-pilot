@@ -74,7 +74,7 @@ export const OpportunitiesPage: React.FC = () => {
           <span className="p-2 rounded-xl bg-brand-500/10 text-brand-400 border border-brand-500/20">
             <Briefcase className="w-5 h-5" />
           </span>
-          <h1 className="text-2xl font-bold text-white tracking-tight">Universal Opportunity Hub</h1>
+          <h1 className="text-2xl font-bold text-slate-100 tracking-tight">Universal Opportunity Hub</h1>
         </div>
         <p className="text-sm text-slate-400">
           Verified internships, jobs, hackathons, research fellowships, and your personal application pipeline.
@@ -94,7 +94,7 @@ export const OpportunitiesPage: React.FC = () => {
               type="button"
               onClick={() => setTab(t.id as any)}
               className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                tab === t.id ? 'bg-brand-400 text-slate-950 font-semibold' : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+                tab === t.id ? 'bg-brand-400 text-white font-semibold' : 'bg-slate-900 text-slate-400 hover:text-slate-100 border border-slate-800'
               }`}
             >
               {t.label}
@@ -110,13 +110,13 @@ export const OpportunitiesPage: React.FC = () => {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search roles, skills..."
-                className="rounded-xl bg-slate-900 border border-slate-800 pl-8 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-brand-500"
+                className="rounded-xl bg-slate-900 border border-slate-800 pl-8 pr-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-brand-500"
               />
             </div>
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="rounded-xl bg-slate-900 border border-slate-800 px-3 py-1.5 text-xs text-white"
+              className="rounded-xl bg-slate-900 border border-slate-800 px-3 py-1.5 text-xs text-slate-100"
             >
               <option value="all">All Categories</option>
               <option value="internship">Internships</option>
@@ -148,20 +148,20 @@ export const OpportunitiesPage: React.FC = () => {
               <Card key={a.id}>
                 <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-sm font-bold text-white">{a.opportunity.job_title}</h3>
+                    <h3 className="text-sm font-bold text-slate-100">{a.opportunity.job_title}</h3>
                     <p className="text-xs text-slate-400">{a.opportunity.company_name} • {a.opportunity.location}</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <select
                       value={a.status}
                       onChange={(e) => handleTrack(a.opportunity_id, e.target.value)}
-                      className="rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-white"
+                      className="rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-slate-100"
                     >
                       {STATUS_OPTIONS.map((s) => (
                         <option key={s} value={s}>{s}</option>
                       ))}
                     </select>
-                    <a href={a.opportunity.application_url} target="_blank" rel="noreferrer" className="p-2 rounded-lg bg-slate-800 text-slate-300 hover:text-white">
+                    <a href={a.opportunity.application_url} target="_blank" rel="noreferrer" className="p-2 rounded-lg bg-slate-800 text-slate-300 hover:text-slate-100">
                       <ExternalLink className="w-4 h-4" />
                     </a>
                   </div>
@@ -191,7 +191,7 @@ export const OpportunitiesPage: React.FC = () => {
                       type="button"
                       onClick={() => handleSave(opp.id)}
                       className={`p-1.5 rounded-lg border transition-colors ${
-                        opp.is_saved ? 'bg-brand-500/20 border-brand-500/40 text-brand-400' : 'border-slate-800 text-slate-500 hover:text-white'
+                        opp.is_saved ? 'bg-brand-500/20 border-brand-500/40 text-brand-400' : 'border-slate-800 text-slate-500 hover:text-slate-100'
                       }`}
                       aria-label="Save opportunity"
                     >
@@ -199,7 +199,7 @@ export const OpportunitiesPage: React.FC = () => {
                     </button>
                   </div>
                   <div>
-                    <h3 className="text-base font-bold text-white">{opp.job_title}</h3>
+                    <h3 className="text-base font-bold text-slate-100">{opp.job_title}</h3>
                     <p className="text-xs text-slate-400 flex items-center gap-2 mt-0.5">
                       <span>{opp.company_name}</span> • <MapPin className="w-3 h-3" /> {opp.location}
                     </p>
@@ -219,7 +219,7 @@ export const OpportunitiesPage: React.FC = () => {
                   <select
                     value={opp.application_status || ''}
                     onChange={(e) => e.target.value && handleTrack(opp.id, e.target.value)}
-                    className="rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-white"
+                    className="rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-slate-100"
                   >
                     <option value="">Track status...</option>
                     {STATUS_OPTIONS.map((s) => (

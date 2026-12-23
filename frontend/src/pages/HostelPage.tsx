@@ -96,7 +96,7 @@ export const HostelPage: React.FC = () => {
             <span className="p-2 rounded-xl bg-brand-500/10 text-brand-400 border border-brand-500/20">
               <Wrench className="w-5 h-5" />
             </span>
-            <h1 className="text-2xl font-bold text-white tracking-tight">Hostel & Campus Facility Services</h1>
+            <h1 className="text-2xl font-bold text-slate-100 tracking-tight">Hostel & Campus Facility Services</h1>
           </div>
           <p className="text-sm text-slate-400">
             Report water, electrical, WiFi, or maintenance issues and track live resolution progress.
@@ -109,7 +109,7 @@ export const HostelPage: React.FC = () => {
 
       {/* KPIs */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card><CardContent className="p-4"><p className="text-xs text-slate-400">Total Tickets</p><p className="text-2xl font-black text-white">{stats?.total ?? 0}</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-xs text-slate-400">Total Tickets</p><p className="text-2xl font-black text-slate-100">{stats?.total ?? 0}</p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-xs text-slate-400">Open</p><p className="text-2xl font-black text-brand-400">{stats?.open ?? 0}</p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-xs text-slate-400">In Progress</p><p className="text-2xl font-black text-amber-400">{stats?.in_progress ?? 0}</p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-xs text-slate-400">Resolved</p><p className="text-2xl font-black text-emerald-400">{stats?.resolved ?? 0}</p></CardContent></Card>
@@ -132,7 +132,7 @@ export const HostelPage: React.FC = () => {
                       {t.urgency}
                     </Badge>
                   </div>
-                  <h3 className="text-base font-bold text-white">{t.title}</h3>
+                  <h3 className="text-base font-bold text-slate-100">{t.title}</h3>
                   <p className="text-xs text-slate-300">{t.description}</p>
                   <p className="text-[11px] text-slate-400 flex items-center gap-2">
                     <span>{t.block_or_building} • {t.room_or_location}</span>
@@ -152,7 +152,7 @@ export const HostelPage: React.FC = () => {
                     <select
                       value={t.status}
                       onChange={(e) => handleStaffStatus(t.id, e.target.value)}
-                      className="rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-white"
+                      className="rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-slate-100"
                     >
                       <option value="open">Open</option>
                       <option value="acknowledged">Acknowledged</option>
@@ -184,7 +184,7 @@ export const HostelPage: React.FC = () => {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1.5">Facility Area</label>
-              <select value={area} onChange={(e) => setArea(e.target.value)} className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+              <select value={area} onChange={(e) => setArea(e.target.value)} className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-100">
                 <option value="hostel">Hostel</option>
                 <option value="academic_block">Academic Block</option>
                 <option value="lab">Lab</option>
@@ -194,7 +194,7 @@ export const HostelPage: React.FC = () => {
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1.5">Category</label>
-              <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+              <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-100">
                 <option value="water">Water</option>
                 <option value="electricity">Electricity</option>
                 <option value="internet_wifi">Internet / WiFi</option>
@@ -208,7 +208,7 @@ export const HostelPage: React.FC = () => {
             <Input label="Room / Location" required value={room} onChange={(e) => setRoom(e.target.value)} placeholder="Room B-204" />
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1.5">Urgency</label>
-              <select value={urgency} onChange={(e) => setUrgency(e.target.value)} className="w-full rounded-xl bg-slate-950 border border-slate-800 px-2 py-2 text-xs text-white">
+              <select value={urgency} onChange={(e) => setUrgency(e.target.value)} className="w-full rounded-xl bg-slate-950 border border-slate-800 px-2 py-2 text-xs text-slate-100">
                 <option value="low">Low</option>
                 <option value="medium">Medium</option>
                 <option value="high">High</option>
@@ -216,7 +216,7 @@ export const HostelPage: React.FC = () => {
               </select>
             </div>
           </div>
-          <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} required placeholder="Describe the issue clearly..." className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs text-white" />
+          <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} required placeholder="Describe the issue clearly..." className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs text-slate-100" />
         </form>
       </Modal>
     </div>

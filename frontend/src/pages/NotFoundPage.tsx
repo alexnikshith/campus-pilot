@@ -13,7 +13,7 @@ export const NotFoundPage: React.FC = () => {
           <div className="w-16 h-16 rounded-2xl bg-brand-500/10 border border-brand-500/20 text-brand-400 flex items-center justify-center mx-auto">
             <Compass className="w-8 h-8 animate-spin-slow" />
           </div>
-          <h2 className="text-3xl font-extrabold text-white">404</h2>
+          <h2 className="text-3xl font-extrabold text-slate-100">404</h2>
           <h3 className="text-base font-semibold text-slate-200">Page Not Found</h3>
           <p className="text-xs text-slate-400">
             The page you are looking for does not exist or has been moved within the campus portal.

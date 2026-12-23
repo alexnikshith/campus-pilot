@@ -41,7 +41,7 @@ export const AssessmentCard: React.FC<AssessmentCardProps> = ({
             </span>
           </div>
 
-          <h3 className="text-lg font-bold text-white mb-2 leading-snug">
+          <h3 className="text-lg font-bold text-slate-100 mb-2 leading-snug">
             {assessment.title}
           </h3>
 
@@ -49,7 +49,7 @@ export const AssessmentCard: React.FC<AssessmentCardProps> = ({
             {assessment.description}
           </p>
 
-          <div className="grid grid-cols-2 gap-2 p-3 bg-slate-950/50 rounded-xl border border-slate-800/80 mb-4">
+          <div className="grid grid-cols-2 gap-2 p-3 bg-slate-850 rounded-xl border border-slate-800/80 mb-4">
             <div className="flex items-center gap-2 text-xs text-slate-300">
               <HelpCircle className="w-3.5 h-3.5 text-brand-400" />
               <span>{assessment.total_questions} Questions</span>

@@ -109,7 +109,7 @@ export const ResumePage: React.FC = () => {
           <span className="p-2 rounded-xl bg-brand-500/10 text-brand-400 border border-brand-500/20">
             <FileText className="w-5 h-5" />
           </span>
-          <h1 className="text-2xl font-bold text-white tracking-tight">ATS Resume Rubric & Scanner</h1>
+          <h1 className="text-2xl font-bold text-slate-100 tracking-tight">ATS Resume Rubric & Scanner</h1>
         </div>
         <p className="text-sm text-slate-400">
           Upload a PDF resume or paste text for instant 5-dimension ATS compatibility scoring and role keyword gaps.
@@ -126,7 +126,7 @@ export const ResumePage: React.FC = () => {
                 <select
                   value={targetRole}
                   onChange={(e) => setTargetRole(e.target.value)}
-                  className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white"
+                  className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-100"
                 >
                   {ROLES.map((r) => (
                     <option key={r} value={r}>{r}</option>
@@ -138,14 +138,14 @@ export const ResumePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setMode('pdf')}
-                  className={`flex-1 py-1.5 rounded-lg text-xs font-semibold ${mode === 'pdf' ? 'bg-brand-400 text-slate-950 font-semibold' : 'text-slate-400'}`}
+                  className={`flex-1 py-1.5 rounded-lg text-xs font-semibold ${mode === 'pdf' ? 'bg-brand-400 text-white font-semibold' : 'text-slate-400'}`}
                 >
                   Upload PDF
                 </button>
                 <button
                   type="button"
                   onClick={() => setMode('text')}
-                  className={`flex-1 py-1.5 rounded-lg text-xs font-semibold ${mode === 'text' ? 'bg-brand-400 text-slate-950 font-semibold' : 'text-slate-400'}`}
+                  className={`flex-1 py-1.5 rounded-lg text-xs font-semibold ${mode === 'text' ? 'bg-brand-400 text-white font-semibold' : 'text-slate-400'}`}
                 >
                   Paste Text
                 </button>
@@ -154,7 +154,7 @@ export const ResumePage: React.FC = () => {
               {mode === 'pdf' ? (
                 <label className="block border-2 border-dashed border-slate-700 hover:border-brand-500 rounded-2xl p-6 text-center cursor-pointer transition-colors">
                   <Upload className="w-8 h-8 text-brand-400 mx-auto mb-2" />
-                  <p className="text-sm font-semibold text-white">
+                  <p className="text-sm font-semibold text-slate-100">
                     {uploading ? 'Scanning PDF...' : 'Click to upload Resume PDF'}
                   </p>
                   <p className="text-xs text-slate-400 mt-1">Magic-byte validated • Max 5 MB</p>
@@ -168,7 +168,7 @@ export const ResumePage: React.FC = () => {
                     onChange={(e) => setResumeText(e.target.value)}
                     rows={6}
                     placeholder="Paste your full resume text here (education, skills, projects, experience, contact info)..."
-                    className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs text-white focus:outline-none focus:border-brand-500"
+                    className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs text-slate-100 focus:outline-none focus:border-brand-500"
                   />
                   <Button type="submit" variant="primary" size="sm" className="w-full" isLoading={uploading} leftIcon={<Sparkles className="w-4 h-4" />}>
                     Run ATS Analysis
@@ -191,11 +191,11 @@ export const ResumePage: React.FC = () => {
                     key={r.id}
                     onClick={() => setSelected(r)}
                     className={`p-3 rounded-xl border cursor-pointer flex items-center justify-between gap-2 transition-all ${
-                      selected?.id === r.id ? 'bg-brand-500/10 border-brand-500/50' : 'bg-slate-950/60 border-slate-800 hover:border-slate-700'
+                      selected?.id === r.id ? 'bg-brand-500/10 border-brand-500/50' : 'bg-slate-850 border-slate-800 hover:border-slate-700'
                     }`}
                   >
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-white truncate">{r.original_filename}</p>
+                      <p className="text-xs font-semibold text-slate-100 truncate">{r.original_filename}</p>
                       <p className="text-[11px] text-slate-400">{new Date(r.created_at).toLocaleDateString()}</p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -234,7 +234,7 @@ export const ResumePage: React.FC = () => {
               <CardContent className="p-6 space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-800">
                   <div>
-                    <h2 className="text-lg font-bold text-white">{selected.original_filename}</h2>
+                    <h2 className="text-lg font-bold text-slate-100">{selected.original_filename}</h2>
                     <p className="text-xs text-slate-400">
                       Target: {selected.analysis_json?.target_role || targetRole} • {selected.analysis_json?.word_count ?? 0} words
                     </p>
@@ -254,7 +254,7 @@ export const ResumePage: React.FC = () => {
                         <div key={key} className="p-3 rounded-xl bg-slate-950 border border-slate-800">
                           <div className="flex justify-between text-xs mb-1.5">
                             <span className="text-slate-300 capitalize">{key.replace('_', ' ')}</span>
-                            <span className="font-bold text-white">{val.score}/{val.max}</span>
+                            <span className="font-bold text-slate-100">{val.score}/{val.max}</span>
                           </div>
                           <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
                             <div

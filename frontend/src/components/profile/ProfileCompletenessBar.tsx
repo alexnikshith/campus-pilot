@@ -36,7 +36,7 @@ export const ProfileCompletenessBar: React.FC<ProfileCompletenessBarProps> = ({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-white tracking-tight">
+                <h3 className="text-base font-bold text-slate-100 tracking-tight">
                   Placement Profile Completeness
                 </h3>
                 {percentage === 100 ? (
@@ -83,7 +83,7 @@ export const ProfileCompletenessBar: React.FC<ProfileCompletenessBarProps> = ({
             return (
               <div
                 key={dim.label}
-                className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 space-y-1"
+                className="p-2.5 rounded-xl bg-slate-850 border border-slate-800/80 space-y-1"
               >
                 <div className="flex justify-between items-center text-[10px]">
                   <span className="text-slate-400 truncate">{dim.label}</span>

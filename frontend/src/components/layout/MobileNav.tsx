@@ -60,7 +60,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({ isOpen, onClose }) => {
     <div className="fixed inset-0 z-50 md:hidden flex" role="dialog" aria-modal="true">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity"
         onClick={onClose}
         data-testid="mobile-nav-backdrop"
       />
@@ -70,15 +70,15 @@ export const MobileNav: React.FC<MobileNavProps> = ({ isOpen, onClose }) => {
         <div className="flex items-center justify-between pb-4 border-b border-slate-800">
           <div className="flex items-center space-x-2.5">
             <div className="w-8 h-8 rounded-xl bg-brand-400 flex items-center justify-center">
-              <GraduationCap className="w-4 h-4 text-slate-950" />
+              <GraduationCap className="w-4 h-4 text-white" />
             </div>
             <div>
-              <span className="text-base font-bold text-white tracking-tight">PlacementPilot</span>
+              <span className="text-base font-bold text-slate-100 tracking-tight">PlacementPilot</span>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-900"
+            className="p-1.5 text-slate-400 hover:text-slate-100 rounded-lg hover:bg-slate-900"
             aria-label="Close navigation"
           >
             <X className="w-5 h-5" />
@@ -110,7 +110,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({ isOpen, onClose }) => {
                       'flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium transition-colors',
                       isActive
                         ? 'bg-brand-600/20 text-brand-400 font-semibold border-l-2 border-brand-400'
-                        : 'text-slate-400 hover:text-white hover:bg-slate-900'
+                        : 'text-slate-400 hover:text-brand-400 hover:bg-brand-50'
                     )
                   }
                 >
@@ -136,7 +136,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({ isOpen, onClose }) => {
                       'flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium transition-colors',
                       isActive
                         ? 'bg-brand-600/20 text-brand-400 font-semibold border-l-2 border-brand-400'
-                        : 'text-slate-400 hover:text-white hover:bg-slate-900'
+                        : 'text-slate-400 hover:text-brand-400 hover:bg-brand-50'
                     )
                   }
                 >

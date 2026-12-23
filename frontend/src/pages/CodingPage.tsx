@@ -117,7 +117,7 @@ export const CodingPage: React.FC = () => {
             <span className="p-2 rounded-xl bg-brand-500/10 text-brand-400 border border-brand-500/20">
               <Code2 className="w-5 h-5" />
             </span>
-            <h1 className="text-2xl font-bold text-white tracking-tight">DSA Coding Practice Sandbox</h1>
+            <h1 className="text-2xl font-bold text-slate-100 tracking-tight">DSA Coding Practice Sandbox</h1>
           </div>
           <p className="text-sm text-slate-400">
             Solve curated placement problems with AST-guarded Python 3.12 live test execution.
@@ -141,7 +141,7 @@ export const CodingPage: React.FC = () => {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search problems or tags..."
-                  className="w-full rounded-xl bg-slate-950 border border-slate-800 pl-9 pr-3 py-2 text-xs text-white focus:outline-none focus:border-brand-500"
+                  className="w-full rounded-xl bg-slate-950 border border-slate-800 pl-9 pr-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-brand-500"
                 />
               </div>
               <div className="flex gap-1.5 flex-wrap">
@@ -151,7 +151,7 @@ export const CodingPage: React.FC = () => {
                     type="button"
                     onClick={() => setDifficulty(d)}
                     className={`px-2.5 py-1 rounded-lg text-xs font-medium ${
-                      difficulty === d ? 'bg-brand-400 text-slate-950 font-semibold' : 'bg-slate-800 text-slate-400 hover:text-white'
+                      difficulty === d ? 'bg-brand-400 text-white font-semibold' : 'bg-slate-800 text-slate-400 hover:text-slate-100'
                     }`}
                   >
                     {d === 'all' ? 'All' : d}
@@ -177,7 +177,7 @@ export const CodingPage: React.FC = () => {
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 mb-1">
-                    <span className="text-sm font-semibold text-white flex items-center gap-1.5">
+                    <span className="text-sm font-semibold text-slate-100 flex items-center gap-1.5">
                       {p.solved && <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
                       {p.title}
                     </span>
@@ -207,7 +207,7 @@ export const CodingPage: React.FC = () => {
                 <CardContent className="p-5 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <h2 className="text-lg font-bold text-white">{selected.title}</h2>
+                      <h2 className="text-lg font-bold text-slate-100">{selected.title}</h2>
                       {diffBadge(selected.difficulty)}
                       {selected.solved && <Badge variant="success">Solved</Badge>}
                     </div>
@@ -252,7 +252,7 @@ export const CodingPage: React.FC = () => {
                       <select
                         value={language}
                         onChange={(e) => handleLanguageChange(e.target.value as any)}
-                        className="rounded-lg bg-slate-950 border border-slate-800 px-3 py-1.5 text-xs text-white"
+                        className="rounded-lg bg-slate-950 border border-slate-800 px-3 py-1.5 text-xs text-slate-100"
                       >
                         <option value="python">Python 3.12 (Live Runner)</option>
                         <option value="javascript">JavaScript</option>

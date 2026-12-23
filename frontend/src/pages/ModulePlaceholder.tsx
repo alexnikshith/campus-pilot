@@ -29,12 +29,12 @@ export const ModulePlaceholder: React.FC<ModulePlaceholderProps> = ({
       {/* Header Banner */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-6 rounded-2xl bg-slate-900/80 border border-slate-800 shadow-xl backdrop-blur-md">
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-brand-600 to-indigo-500 flex items-center justify-center text-white shadow-lg shadow-brand-500/20 shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-brand-600 to-indigo-500 flex items-center justify-center text-slate-100 shadow-lg shadow-brand-500/20 shrink-0">
             {icon}
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">{title}</h1>
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-100 tracking-tight">{title}</h1>
               <Badge variant="brand">{phase}</Badge>
             </div>
             <p className="text-xs sm:text-sm text-slate-400 mt-1">{subtitle}</p>
@@ -68,7 +68,7 @@ export const ModulePlaceholder: React.FC<ModulePlaceholderProps> = ({
             {features.map((feature, idx) => (
               <div
                 key={idx}
-                className="flex items-start gap-3 p-4 rounded-xl bg-slate-950/60 border border-slate-800/80"
+                className="flex items-start gap-3 p-4 rounded-xl bg-slate-850 border border-slate-800/80"
               >
                 <div className="w-6 h-6 rounded-lg bg-brand-500/10 text-brand-400 flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
                   {idx + 1}

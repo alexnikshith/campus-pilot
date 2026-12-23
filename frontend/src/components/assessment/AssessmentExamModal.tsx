@@ -132,7 +132,7 @@ export const AssessmentExamModal: React.FC<AssessmentExamModalProps> = ({
         title={
           <div className="flex flex-wrap items-center justify-between gap-3 w-full pr-8">
             <div className="flex items-center gap-3">
-              <span className="font-bold text-white text-base md:text-lg">
+              <span className="font-bold text-slate-100 text-base md:text-lg">
                 {attempt.assessment_title}
               </span>
               <Badge variant="brand">Active Session</Badge>
@@ -178,7 +178,7 @@ export const AssessmentExamModal: React.FC<AssessmentExamModalProps> = ({
               </div>
 
               {/* Question Text */}
-              <div className="p-4 bg-slate-950/60 rounded-xl border border-slate-800/80 mb-6">
+              <div className="p-4 bg-slate-850 rounded-xl border border-slate-800/80 mb-6">
                 <p className="text-base text-slate-100 leading-relaxed font-medium">
                   {currentQ.question_text}
                 </p>
@@ -194,13 +194,13 @@ export const AssessmentExamModal: React.FC<AssessmentExamModalProps> = ({
                       type="button"
                       onClick={() => handleOptionSelect(opt.id)}
                       className={`w-full text-left p-4 rounded-xl border transition-all duration-150 flex items-start gap-3 ${isSelected
-                          ? 'bg-brand-500/15 border-brand-400/60 text-white shadow-sm'
+                          ? 'bg-brand-500/15 border-brand-400/60 text-slate-100 shadow-sm'
                           : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:bg-slate-800/60 hover:border-slate-700'
                         }`}
                     >
                       <span
                         className={`w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 transition-colors ${isSelected
-                            ? 'bg-brand-400 text-slate-950 font-semibold'
+                            ? 'bg-brand-400 text-white font-semibold'
                             : 'bg-slate-800 text-slate-400 border border-slate-700'
                           }`}
                       >
@@ -319,7 +319,7 @@ export const AssessmentExamModal: React.FC<AssessmentExamModalProps> = ({
               </div>
 
               {/* Status Legend */}
-              <div className="space-y-2 text-xs text-slate-400 bg-slate-950/40 p-3 rounded-xl border border-slate-800/80">
+              <div className="space-y-2 text-xs text-slate-400 bg-slate-850 p-3 rounded-xl border border-slate-800/80">
                 <div className="flex items-center gap-2">
                   <span className="w-3 h-3 rounded bg-brand-600/30 border border-brand-500/40"></span>
                   <span>Answered ({answeredCount})</span>
@@ -356,7 +356,7 @@ export const AssessmentExamModal: React.FC<AssessmentExamModalProps> = ({
         onClose={() => setShowConfirmSubmit(false)}
         size="sm"
         title={
-          <div className="flex items-center gap-2 text-white">
+          <div className="flex items-center gap-2 text-slate-100">
             <AlertTriangle className="w-5 h-5 text-amber-400" />
             <span>Confirm Submission</span>
           </div>
@@ -393,7 +393,7 @@ export const AssessmentExamModal: React.FC<AssessmentExamModalProps> = ({
           <div className="p-3 bg-slate-950 rounded-xl border border-slate-800 text-xs text-slate-400 space-y-1">
             <div className="flex justify-between">
               <span>Total Questions:</span>
-              <span className="font-semibold text-white">{totalQuestions}</span>
+              <span className="font-semibold text-slate-100">{totalQuestions}</span>
             </div>
             <div className="flex justify-between">
               <span>Answered:</span>

@@ -4,13 +4,13 @@
 
 @layer base {
   :root {
-    --background: 0 0% 7%;
-    --foreground: 0 0% 93%;
+    --background: 220 14% 96%;
+    --foreground: 215 28% 17%;
   }
 
   html {
-    background-color: #111111;
-    color-scheme: dark;
+    background-color: #f4f5f7;
+    color-scheme: light;
   }
 
   body {
@@ -19,26 +19,26 @@
   }
 
   ::selection {
-    background-color: #c49f2c;
-    color: #111111;
+    background-color: #9e1b42;
+    color: #ffffff;
   }
 }
 
-/* Flat solid matte scrollbar */
+/* Clean light scrollbar with maroon hover */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #111111;
+  background: #f4f5f7;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #333333;
+  background: #d1d5db;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #c49f2c;
+  background: #9e1b42;
 }

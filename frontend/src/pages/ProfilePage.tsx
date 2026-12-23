@@ -209,14 +209,14 @@ export const ProfilePage: React.FC = () => {
   return (
     <div className="space-y-6 max-w-5xl mx-auto animate-in fade-in duration-300">
       {/* 1. Header Card */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-6 rounded-3xl bg-slate-900 border border-slate-800">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-6 rounded-xl bg-white border border-slate-800 border-t-4 border-t-brand-400 shadow-sm">
         <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-2xl bg-brand-400 flex items-center justify-center font-bold text-2xl text-slate-950 shrink-0">
+          <div className="w-16 h-16 rounded-2xl bg-brand-400 flex items-center justify-center font-bold text-2xl text-white shrink-0">
             {profile?.user.full_name ? profile.user.full_name.charAt(0).toUpperCase() : 'U'}
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-100 tracking-tight">
                 {profile?.user.full_name || 'Campus Student'}
               </h1>
               <Badge variant="brand" className="capitalize">
@@ -405,7 +405,7 @@ export const ProfilePage: React.FC = () => {
                           onClick={() => toggleTargetRole(role)}
                           className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all select-none cursor-pointer border ${
                             isSelected
-                              ? 'bg-brand-600 text-white border-brand-500 shadow-md shadow-brand-500/20'
+                              ? 'bg-brand-600 text-slate-100 border-brand-500 shadow-md shadow-brand-500/20'
                               : 'bg-slate-900 text-slate-300 border-slate-700/80 hover:bg-slate-800'
                           }`}
                         >
@@ -434,7 +434,7 @@ export const ProfilePage: React.FC = () => {
                     </Button>
                   </div>
 
-                  <div className="p-3 rounded-2xl bg-slate-950/60 border border-slate-800/80 min-h-[52px] flex flex-wrap gap-1.5 items-center">
+                  <div className="p-3 rounded-2xl bg-slate-850 border border-slate-800/80 min-h-[52px] flex flex-wrap gap-1.5 items-center">
                     {skills.length === 0 ? (
                       <span className="text-xs text-slate-500">No skills added yet.</span>
                     ) : (
@@ -447,7 +447,7 @@ export const ProfilePage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => removeSkill(skill)}
-                            className="text-brand-400 hover:text-white"
+                            className="text-brand-400 hover:text-slate-100"
                             aria-label={`Remove ${skill}`}
                           >
                             <X className="w-3 h-3" />
@@ -557,7 +557,7 @@ export const ProfilePage: React.FC = () => {
                           onClick={() => toggleLocation(loc)}
                           className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all select-none cursor-pointer border ${
                             isSelected
-                              ? 'bg-brand-600 text-white border-brand-500'
+                              ? 'bg-brand-600 text-slate-100 border-brand-500'
                               : 'bg-slate-900 text-slate-300 border-slate-700/80 hover:bg-slate-800'
                           }`}
                         >

@@ -182,7 +182,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
                     isDone
                       ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
                       : isCurr
-                      ? 'bg-brand-400 text-slate-950 font-bold ring-1 ring-brand-500'
+                      ? 'bg-brand-400 text-white font-semibold ring-1 ring-brand-500'
                       : 'bg-slate-800 text-slate-400'
                   }`}
                 >
@@ -190,7 +190,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
                 </div>
                 <span
                   className={`hidden sm:inline text-xs font-semibold ${
-                    isCurr ? 'text-white' : 'text-slate-400'
+                    isCurr ? 'text-slate-100' : 'text-slate-400'
                   }`}
                 >
                   {st.label}
@@ -203,7 +203,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
         {/* STEP 1: Academic Credentials */}
         {currentStep === 1 && (
           <div className="space-y-4 animate-in fade-in duration-200">
-            <h4 className="text-sm font-bold text-white flex items-center gap-2">
+            <h4 className="text-sm font-bold text-slate-100 flex items-center gap-2">
               <GraduationCap className="w-4 h-4 text-brand-400" />
               <span>Academic Background</span>
             </h4>
@@ -296,7 +296,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
         {/* STEP 2: Placement Targets */}
         {currentStep === 2 && (
           <div className="space-y-4 animate-in fade-in duration-200">
-            <h4 className="text-sm font-bold text-white flex items-center gap-2">
+            <h4 className="text-sm font-bold text-slate-100 flex items-center gap-2">
               <Target className="w-4 h-4 text-brand-400" />
               <span>Target Engineering Roles (Select at least 1)</span>
             </h4>
@@ -322,7 +322,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
                     onClick={() => toggleTargetRole(role)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all select-none cursor-pointer border ${
                       selected
-                        ? 'bg-brand-400 text-slate-950 border-brand-500 font-bold'
+                        ? 'bg-brand-400 text-white border-brand-500 font-bold'
                         : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-600 hover:bg-slate-800'
                     }`}
                   >
@@ -360,7 +360,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
         {/* STEP 3: Skills Inventory */}
         {currentStep === 3 && (
           <div className="space-y-4 animate-in fade-in duration-200">
-            <h4 className="text-sm font-bold text-white flex items-center gap-2">
+            <h4 className="text-sm font-bold text-slate-100 flex items-center gap-2">
               <Code2 className="w-4 h-4 text-brand-400" />
               <span>Technical Skills Inventory (Selected: {formData.skills.length})</span>
             </h4>
@@ -378,7 +378,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
             </form>
 
             {/* Active Selected Skills Chips */}
-            <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80 min-h-[48px] flex flex-wrap gap-1.5 items-center">
+            <div className="p-3 rounded-xl bg-slate-850 border border-slate-800/80 min-h-[48px] flex flex-wrap gap-1.5 items-center">
               {formData.skills.length === 0 ? (
                 <span className="text-xs text-slate-500">No skills selected yet. Tap chips below to add.</span>
               ) : (
@@ -391,7 +391,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
                     <button
                       type="button"
                       onClick={() => toggleSkill(skill)}
-                      className="text-brand-400 hover:text-white"
+                      className="text-brand-400 hover:text-slate-100"
                       aria-label={`Remove ${skill}`}
                     >
                       <X className="w-3 h-3" />
@@ -418,7 +418,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
                           onClick={() => toggleSkill(skill)}
                           className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all select-none cursor-pointer border ${
                             selected
-                              ? 'bg-brand-600 text-white border-brand-500 shadow-sm'
+                              ? 'bg-brand-600 text-slate-100 border-brand-500 shadow-sm'
                               : 'bg-slate-900 text-slate-300 border-slate-700/60 hover:bg-slate-800'
                           }`}
                         >
@@ -437,7 +437,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
         {/* STEP 4: Campus & Living Details */}
         {currentStep === 4 && (
           <div className="space-y-4 animate-in fade-in duration-200">
-            <h4 className="text-sm font-bold text-white flex items-center gap-2">
+            <h4 className="text-sm font-bold text-slate-100 flex items-center gap-2">
               <Building2 className="w-4 h-4 text-brand-400" />
               <span>Campus Hostel & Preferences</span>
             </h4>
@@ -504,7 +504,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
                       onClick={() => toggleLocation(loc)}
                       className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all select-none cursor-pointer border ${
                         selected
-                          ? 'bg-brand-600 text-white border-brand-500'
+                          ? 'bg-brand-600 text-slate-100 border-brand-500'
                           : 'bg-slate-900 text-slate-300 border-slate-700/60 hover:bg-slate-800'
                       }`}
                     >

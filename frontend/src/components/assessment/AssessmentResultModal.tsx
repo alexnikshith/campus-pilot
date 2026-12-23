@@ -78,7 +78,7 @@ export const AssessmentResultModal: React.FC<AssessmentResultModalProps> = ({
         <div className="flex items-center gap-3 pr-8">
           <Award className="w-6 h-6 text-brand-400" />
           <div>
-            <h3 className="text-lg font-bold text-white leading-tight">
+            <h3 className="text-lg font-bold text-slate-100 leading-tight">
               Placement Readiness Scorecard
             </h3>
             <p className="text-xs text-slate-400">{result.assessment_title}</p>
@@ -123,7 +123,7 @@ export const AssessmentResultModal: React.FC<AssessmentResultModalProps> = ({
             </div>
             <div>
               <div className="flex items-center gap-2 mb-1">
-                <span className="text-xl font-bold text-white">
+                <span className="text-xl font-bold text-slate-100">
                   {result.passed ? 'Assessment Passed' : 'Target Threshold Not Met'}
                 </span>
                 <Badge variant={result.passed ? 'success' : 'warning'}>
@@ -142,7 +142,7 @@ export const AssessmentResultModal: React.FC<AssessmentResultModalProps> = ({
               <span className="text-xs text-slate-400 uppercase tracking-wider block font-medium">
                 Overall Score
               </span>
-              <span className="text-2xl font-black text-white">
+              <span className="text-2xl font-black text-slate-100">
                 {result.total_score}
                 <span className="text-sm font-normal text-slate-400">
                   /{result.maximum_score}
@@ -175,7 +175,7 @@ export const AssessmentResultModal: React.FC<AssessmentResultModalProps> = ({
         {result.subject_breakdown && Object.keys(result.subject_breakdown).length > 0 && (
           <div>
             <div className="flex items-center justify-between mb-3">
-              <h4 className="text-sm font-bold text-white flex items-center gap-2">
+              <h4 className="text-sm font-bold text-slate-100 flex items-center gap-2">
                 <Target className="w-4 h-4 text-brand-400" />
                 <span>Foundational Subjects Diagnostic Breakdown</span>
               </h4>
@@ -200,7 +200,7 @@ export const AssessmentResultModal: React.FC<AssessmentResultModalProps> = ({
                 return (
                   <div
                     key={subject}
-                    className="p-3.5 bg-slate-950/60 rounded-xl border border-slate-800/80 flex flex-col justify-between"
+                    className="p-3.5 bg-slate-850 rounded-xl border border-slate-800/80 flex flex-col justify-between"
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2 mb-2">
@@ -289,7 +289,7 @@ export const AssessmentResultModal: React.FC<AssessmentResultModalProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
             <div className="flex items-center gap-2">
               <BookOpen className="w-4 h-4 text-brand-400" />
-              <h4 className="text-sm font-bold text-white">
+              <h4 className="text-sm font-bold text-slate-100">
                 Detailed Question-by-Question Review
               </h4>
             </div>
@@ -301,7 +301,7 @@ export const AssessmentResultModal: React.FC<AssessmentResultModalProps> = ({
                   onClick={() => setFilterType('all')}
                   className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
                     filterType === 'all'
-                      ? 'bg-slate-800 text-white'
+                      ? 'bg-slate-800 text-slate-100'
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
@@ -335,7 +335,7 @@ export const AssessmentResultModal: React.FC<AssessmentResultModalProps> = ({
                 <button
                   type="button"
                   onClick={expandAll}
-                  className="px-2 py-1 text-slate-400 hover:text-white"
+                  className="px-2 py-1 text-slate-400 hover:text-slate-100"
                 >
                   Expand All
                 </button>
@@ -343,7 +343,7 @@ export const AssessmentResultModal: React.FC<AssessmentResultModalProps> = ({
                 <button
                   type="button"
                   onClick={collapseAll}
-                  className="px-2 py-1 text-slate-400 hover:text-white"
+                  className="px-2 py-1 text-slate-400 hover:text-slate-100"
                 >
                   Collapse All
                 </button>

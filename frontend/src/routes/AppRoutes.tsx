@@ -30,7 +30,7 @@ export const ProtectedRoute: React.FC<{ children?: React.ReactNode }> = ({ child
     return (
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center space-y-4">
         <div className="w-12 h-12 rounded-2xl bg-brand-400 flex items-center justify-center">
-          <GraduationCap className="w-6 h-6 text-slate-950" />
+          <GraduationCap className="w-6 h-6 text-white" />
         </div>
         <div className="flex items-center gap-2 text-slate-400 text-xs font-medium">
           <Loader2 className="w-4 h-4 animate-spin text-brand-400" />

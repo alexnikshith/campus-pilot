@@ -65,9 +65,9 @@ export const LoginPage: React.FC = () => {
 
       <div className="sm:mx-auto sm:w-full sm:max-w-md z-10 text-center space-y-2">
         <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-brand-400 mb-2">
-          <GraduationCap className="w-6 h-6 text-slate-950" />
+          <GraduationCap className="w-6 h-6 text-white" />
         </div>
-        <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+        <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-100 tracking-tight">
           Placement<span className="text-brand-400">Pilot</span>
         </h2>
         <p className="text-xs sm:text-sm text-slate-400">

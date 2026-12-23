@@ -44,7 +44,7 @@ export const AdminPage: React.FC = () => {
       <Card>
         <CardContent className="p-10 text-center space-y-2">
           <ShieldCheck className="w-8 h-8 text-rose-400 mx-auto" />
-          <h2 className="text-lg font-bold text-white">Restricted Console</h2>
+          <h2 className="text-lg font-bold text-slate-100">Restricted Console</h2>
           <p className="text-xs text-slate-400">This panel requires administrator or campus staff privileges.</p>
         </CardContent>
       </Card>
@@ -58,7 +58,7 @@ export const AdminPage: React.FC = () => {
           <span className="p-2 rounded-xl bg-brand-500/10 text-brand-400 border border-brand-500/20">
             <ShieldCheck className="w-5 h-5" />
           </span>
-          <h1 className="text-2xl font-bold text-white tracking-tight">Campus Admin & Oversight Console</h1>
+          <h1 className="text-2xl font-bold text-slate-100 tracking-tight">Campus Admin & Oversight Console</h1>
         </div>
         <p className="text-sm text-slate-400">Institutional metrics across PlacementPilot and all 5 Campus Super-App pillars.</p>
       </div>
@@ -81,7 +81,7 @@ export const AdminPage: React.FC = () => {
               <Card key={k.label}>
                 <CardContent className="p-4">
                   <p className="text-xs text-slate-400 flex items-center gap-1.5"><Database className="w-3.5 h-3.5 text-brand-400" /> {k.label}</p>
-                  <p className="text-2xl font-black text-white mt-1">{k.val}</p>
+                  <p className="text-2xl font-black text-slate-100 mt-1">{k.val}</p>
                 </CardContent>
               </Card>
             ))}
@@ -90,14 +90,14 @@ export const AdminPage: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <Card>
               <CardContent className="p-5 space-y-3">
-                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
                   <Users className="w-4 h-4 text-brand-400" /> Campus Directory ({users.length})
                 </h3>
                 <div className="space-y-2 max-h-72 overflow-y-auto">
                   {users.map((u) => (
                     <div key={u.id} className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between text-xs">
                       <div>
-                        <p className="font-semibold text-white">{u.full_name}</p>
+                        <p className="font-semibold text-slate-100">{u.full_name}</p>
                         <p className="text-[11px] text-slate-400">{u.email}</p>
                       </div>
                       <Badge variant={u.role === 'admin' ? 'danger' : u.role === 'campus_staff' ? 'warning' : 'brand'}>
@@ -111,14 +111,14 @@ export const AdminPage: React.FC = () => {
 
             <Card>
               <CardContent className="p-5 space-y-3">
-                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
                   <ShoppingBag className="w-4 h-4 text-brand-400" /> Marketplace Moderation ({items.length})
                 </h3>
                 <div className="space-y-2 max-h-72 overflow-y-auto">
                   {items.map((it) => (
                     <div key={it.id} className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2 text-xs">
                       <div className="min-w-0">
-                        <p className="font-semibold text-white truncate">{it.title}</p>
+                        <p className="font-semibold text-slate-100 truncate">{it.title}</p>
                         <p className="text-[11px] text-slate-400">₹{it.price} • {it.status}</p>
                       </div>
                       <Button

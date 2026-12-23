@@ -132,7 +132,7 @@ export const AssessmentsPage: React.FC = () => {
             <span className="p-2 rounded-xl bg-brand-500/10 text-brand-400 border border-brand-500/20">
               <ClipboardCheck className="w-5 h-5" />
             </span>
-            <h1 className="text-2xl font-bold text-white tracking-tight">
+            <h1 className="text-2xl font-bold text-slate-100 tracking-tight">
               Placement Readiness Assessments
             </h1>
           </div>
@@ -162,7 +162,7 @@ export const AssessmentsPage: React.FC = () => {
             <span>Tests Completed</span>
             <CheckCircle2 className="w-4 h-4 text-emerald-400" />
           </div>
-          <span className="text-2xl font-black text-white">
+          <span className="text-2xl font-black text-slate-100">
             {stats?.completed_attempts ?? 0}
           </span>
           <span className="text-[11px] text-slate-500 block mt-0.5">
@@ -218,8 +218,8 @@ export const AssessmentsPage: React.FC = () => {
             onClick={() => setActiveTab('catalog')}
             className={`px-4 py-2 rounded-xl text-sm font-bold transition-all flex items-center gap-2 ${
               activeTab === 'catalog'
-                ? 'bg-brand-400 text-slate-950 shadow-md'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                ? 'bg-brand-400 text-white shadow-md'
+                : 'text-slate-400 hover:text-brand-400 hover:bg-brand-50/60'
             }`}
           >
             <ClipboardCheck className="w-4 h-4" />
@@ -231,8 +231,8 @@ export const AssessmentsPage: React.FC = () => {
             onClick={() => setActiveTab('history')}
             className={`px-4 py-2 rounded-xl text-sm font-bold transition-all flex items-center gap-2 ${
               activeTab === 'history'
-                ? 'bg-brand-400 text-slate-950 shadow-md'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                ? 'bg-brand-400 text-white shadow-md'
+                : 'text-slate-400 hover:text-brand-400 hover:bg-brand-50/60'
             }`}
           >
             <History className="w-4 h-4" />
@@ -250,7 +250,7 @@ export const AssessmentsPage: React.FC = () => {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search assessments, subjects..."
-                className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-brand-500"
+                className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-brand-500"
               />
             </div>
 
@@ -290,7 +290,7 @@ export const AssessmentsPage: React.FC = () => {
         filteredAssessments.length === 0 ? (
           <div className="p-12 text-center rounded-2xl bg-slate-900/40 border border-slate-800/80">
             <ClipboardCheck className="w-10 h-10 text-slate-600 mx-auto mb-3" />
-            <h3 className="text-base font-bold text-white mb-1">
+            <h3 className="text-base font-bold text-slate-100 mb-1">
               No assessments found
             </h3>
             <p className="text-xs text-slate-400 max-w-sm mx-auto mb-4">
@@ -321,7 +321,7 @@ export const AssessmentsPage: React.FC = () => {
         history.length === 0 ? (
           <div className="p-12 text-center rounded-2xl bg-slate-900/40 border border-slate-800/80">
             <History className="w-10 h-10 text-slate-600 mx-auto mb-3" />
-            <h3 className="text-base font-bold text-white mb-1">
+            <h3 className="text-base font-bold text-slate-100 mb-1">
               No assessment history yet
             </h3>
             <p className="text-xs text-slate-400 max-w-sm mx-auto mb-4">
@@ -334,7 +334,7 @@ export const AssessmentsPage: React.FC = () => {
         ) : (
           <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-950/60 text-slate-400 font-semibold border-b border-slate-800">
+              <thead className="bg-slate-850 text-slate-400 font-semibold border-b border-slate-800">
                 <tr>
                   <th className="p-4">Assessment Title</th>
                   <th className="p-4">Date & Time</th>
@@ -347,7 +347,7 @@ export const AssessmentsPage: React.FC = () => {
               <tbody className="divide-y divide-slate-800/80 text-slate-300">
                 {history.map((att) => (
                   <tr key={att.id} className="hover:bg-slate-850/50 transition-colors">
-                    <td className="p-4 font-semibold text-white">
+                    <td className="p-4 font-semibold text-slate-100">
                       <div>{att.assessment_title}</div>
                       <span className="text-[10px] text-slate-500 uppercase tracking-wider">
                         {att.assessment_type.replace('_', ' ')}

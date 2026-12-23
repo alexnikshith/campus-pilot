@@ -208,7 +208,7 @@ export const StudyAssistantPage: React.FC = () => {
             <span className="p-2 rounded-xl bg-brand-500/10 text-brand-400 border border-brand-500/20">
               <Sparkles className="w-5 h-5" />
             </span>
-            <h1 className="text-2xl font-bold text-white tracking-tight">AI Study Assistant</h1>
+            <h1 className="text-2xl font-bold text-slate-100 tracking-tight">AI Study Assistant</h1>
           </div>
           <p className="text-sm text-slate-400">
             Turn lecture PDFs and notes into summaries, spaced flashcards, practice MCQs, and grounded Q&A.
@@ -244,7 +244,7 @@ export const StudyAssistantPage: React.FC = () => {
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <Badge variant="outline" className="mb-1.5">{n.subject}</Badge>
-                    <h4 className="text-sm font-semibold text-white truncate">{n.title}</h4>
+                    <h4 className="text-sm font-semibold text-slate-100 truncate">{n.title}</h4>
                     <p className="text-[11px] text-slate-400 mt-1">
                       {n.summary_count} summaries • {n.flashcard_count} cards • {n.mcq_count} MCQs
                     </p>
@@ -280,7 +280,7 @@ export const StudyAssistantPage: React.FC = () => {
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-4">
                   <div>
                     <Badge variant="brand" className="mb-1">{selected.subject}</Badge>
-                    <h2 className="text-lg font-bold text-white">{selected.title}</h2>
+                    <h2 className="text-lg font-bold text-slate-100">{selected.title}</h2>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {[
@@ -294,7 +294,7 @@ export const StudyAssistantPage: React.FC = () => {
                         type="button"
                         onClick={() => setActiveTab(t.id as any)}
                         className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 ${
-                          activeTab === t.id ? 'bg-brand-400 text-slate-950 font-semibold' : 'bg-slate-800 text-slate-400 hover:text-white'
+                          activeTab === t.id ? 'bg-brand-400 text-white font-semibold' : 'bg-slate-800 text-slate-400 hover:text-slate-100'
                         }`}
                       >
                         <t.icon className="w-3.5 h-3.5" />
@@ -385,7 +385,7 @@ export const StudyAssistantPage: React.FC = () => {
                       const picked = mcqChoices[m.id];
                       return (
                         <div key={m.id} className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
-                          <p className="text-xs font-semibold text-white">Q{idx + 1}. {m.question_text}</p>
+                          <p className="text-xs font-semibold text-slate-100">Q{idx + 1}. {m.question_text}</p>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             {m.options.map((opt) => {
                               const isPicked = picked === opt.id;
@@ -423,7 +423,7 @@ export const StudyAssistantPage: React.FC = () => {
                         value={question}
                         onChange={(e) => setQuestion(e.target.value)}
                         placeholder="Ask a question grounded in your lecture note..."
-                        className="flex-1 rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-500"
+                        className="flex-1 rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-brand-500"
                       />
                       <Button type="submit" variant="primary" size="sm" isLoading={busy} leftIcon={<Send className="w-3.5 h-3.5" />}>
                         Ask
@@ -470,8 +470,8 @@ export const StudyAssistantPage: React.FC = () => {
       >
         <div className="space-y-4">
           <div className="flex rounded-xl bg-slate-950 p-1 border border-slate-800">
-            <button type="button" onClick={() => setAddMode('text')} className={`flex-1 py-1.5 rounded-lg text-xs font-semibold ${addMode === 'text' ? 'bg-brand-400 text-slate-950 font-semibold' : 'text-slate-400'}`}>Paste Notes</button>
-            <button type="button" onClick={() => setAddMode('pdf')} className={`flex-1 py-1.5 rounded-lg text-xs font-semibold ${addMode === 'pdf' ? 'bg-brand-400 text-slate-950 font-semibold' : 'text-slate-400'}`}>Upload PDF</button>
+            <button type="button" onClick={() => setAddMode('text')} className={`flex-1 py-1.5 rounded-lg text-xs font-semibold ${addMode === 'text' ? 'bg-brand-400 text-white font-semibold' : 'text-slate-400'}`}>Paste Notes</button>
+            <button type="button" onClick={() => setAddMode('pdf')} className={`flex-1 py-1.5 rounded-lg text-xs font-semibold ${addMode === 'pdf' ? 'bg-brand-400 text-white font-semibold' : 'text-slate-400'}`}>Upload PDF</button>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Input label="Note Title" required value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="e.g., OS Deadlocks Lecture 4" />
@@ -483,12 +483,12 @@ export const StudyAssistantPage: React.FC = () => {
               onChange={(e) => setNewContent(e.target.value)}
               rows={7}
               placeholder="Paste your lecture content, definitions, and theorems here..."
-              className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs text-white focus:outline-none focus:border-brand-500"
+              className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs text-slate-100 focus:outline-none focus:border-brand-500"
             />
           ) : (
             <label className="block border-2 border-dashed border-slate-700 hover:border-brand-500 rounded-2xl p-6 text-center cursor-pointer">
               <FileUp className="w-7 h-7 text-brand-400 mx-auto mb-2" />
-              <p className="text-xs text-white font-semibold">{busy ? 'Extracting PDF...' : 'Select PDF Lecture File (max 15 MB)'}</p>
+              <p className="text-xs text-slate-100 font-semibold">{busy ? 'Extracting PDF...' : 'Select PDF Lecture File (max 15 MB)'}</p>
               <input type="file" accept=".pdf" onChange={handleUploadPdf} disabled={busy} className="hidden" />
             </label>
           )}

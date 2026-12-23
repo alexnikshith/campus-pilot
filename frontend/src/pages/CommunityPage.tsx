@@ -109,7 +109,7 @@ export const CommunityPage: React.FC = () => {
             <span className="p-2 rounded-xl bg-brand-500/10 text-brand-400 border border-brand-500/20">
               <Users className="w-5 h-5" />
             </span>
-            <h1 className="text-2xl font-bold text-white tracking-tight">Campus Technical Community</h1>
+            <h1 className="text-2xl font-bold text-slate-100 tracking-tight">Campus Technical Community</h1>
           </div>
           <p className="text-sm text-slate-400">Discover campus clubs, share project showcases, and find hackathon teammates.</p>
         </div>
@@ -134,7 +134,7 @@ export const CommunityPage: React.FC = () => {
             type="button"
             onClick={() => setTab(t.id as any)}
             className={`px-4 py-2 rounded-xl text-xs font-bold ${
-              tab === t.id ? 'bg-brand-400 text-slate-950 font-semibold' : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-white'
+              tab === t.id ? 'bg-brand-400 text-white font-semibold' : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-100'
             }`}
           >
             {t.label}
@@ -168,7 +168,7 @@ export const CommunityPage: React.FC = () => {
                     </button>
                   )}
                 </div>
-                <h3 className="text-base font-bold text-white flex items-center gap-2">
+                <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
                   <MessageSquare className="w-4 h-4 text-brand-400" /> {p.title}
                 </h3>
                 <p className="text-xs text-slate-300 leading-relaxed">{p.content}</p>
@@ -191,7 +191,7 @@ export const CommunityPage: React.FC = () => {
                     <Badge variant="brand" className="capitalize">{c.category}</Badge>
                     {c.is_official && <Badge variant="success">Official</Badge>}
                   </div>
-                  <h3 className="text-base font-bold text-white">{c.name}</h3>
+                  <h3 className="text-base font-bold text-slate-100">{c.name}</h3>
                   <p className="text-xs text-slate-400">{c.description}</p>
                   <p className="text-[11px] text-slate-500">{c.member_count} members • Lead: {c.lead_name}</p>
                 </div>
@@ -211,7 +211,7 @@ export const CommunityPage: React.FC = () => {
                   <Badge variant={tr.status === 'open' ? 'success' : 'default'}>{tr.status}</Badge>
                   <span className="text-xs text-slate-400">by {tr.creator_name}</span>
                 </div>
-                <h3 className="text-base font-bold text-white">{tr.event_or_project_name}</h3>
+                <h3 className="text-base font-bold text-slate-100">{tr.event_or_project_name}</h3>
                 <p className="text-xs text-slate-300">{tr.description}</p>
                 <div className="flex flex-wrap gap-1.5">
                   {tr.roles_needed.map((r) => <Badge key={r} variant="warning">{r}</Badge>)}
@@ -246,14 +246,14 @@ export const CommunityPage: React.FC = () => {
           <Input label="Title" required value={postTitle} onChange={(e) => setPostTitle(e.target.value)} />
           <div>
             <label className="block text-xs font-semibold text-slate-300 mb-1.5">Type</label>
-            <select value={postType} onChange={(e) => setPostType(e.target.value)} className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white">
+            <select value={postType} onChange={(e) => setPostType(e.target.value)} className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-100">
               <option value="project_showcase">Project Showcase</option>
               <option value="idea">Idea</option>
               <option value="event_announcement">Event Announcement</option>
               <option value="general">General</option>
             </select>
           </div>
-          <textarea value={postContent} onChange={(e) => setPostContent(e.target.value)} rows={4} placeholder="Share details..." className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs text-white" />
+          <textarea value={postContent} onChange={(e) => setPostContent(e.target.value)} rows={4} placeholder="Share details..." className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs text-slate-100" />
           <Input label="Tags (comma separated)" value={postTags} onChange={(e) => setPostTags(e.target.value)} placeholder="React, FastAPI, Hackathon" />
         </form>
       </Modal>
@@ -268,7 +268,7 @@ export const CommunityPage: React.FC = () => {
         <form onSubmit={handleCreateTeam} className="space-y-3">
           <Input label="Event / Project Name" required value={teamEvent} onChange={(e) => setTeamEvent(e.target.value)} placeholder="e.g., Smart India Hackathon 2026" />
           <Input label="Roles Needed (comma separated)" required value={teamRoles} onChange={(e) => setTeamRoles(e.target.value)} placeholder="Frontend, ML Engineer, UI/UX" />
-          <textarea value={teamDesc} onChange={(e) => setTeamDesc(e.target.value)} rows={3} placeholder="Describe what you're building..." className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs text-white" />
+          <textarea value={teamDesc} onChange={(e) => setTeamDesc(e.target.value)} rows={3} placeholder="Describe what you're building..." className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs text-slate-100" />
         </form>
       </Modal>
     </div>

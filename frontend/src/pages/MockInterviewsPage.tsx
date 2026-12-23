@@ -91,7 +91,7 @@ export const MockInterviewsPage: React.FC = () => {
           <span className="p-2 rounded-xl bg-brand-500/10 text-brand-400 border border-brand-500/20">
             <Video className="w-5 h-5" />
           </span>
-          <h1 className="text-2xl font-bold text-white tracking-tight">Mock Interview Simulator</h1>
+          <h1 className="text-2xl font-bold text-slate-100 tracking-tight">Mock Interview Simulator</h1>
         </div>
         <p className="text-sm text-slate-400">
           Practice technical and STAR behavioral questions with instant rubric scoring and structured feedback.
@@ -100,7 +100,7 @@ export const MockInterviewsPage: React.FC = () => {
 
       {/* KPI Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card><CardContent className="p-4"><p className="text-xs text-slate-400">Sessions Completed</p><p className="text-2xl font-black text-white">{stats?.total_sessions ?? 0}</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-xs text-slate-400">Sessions Completed</p><p className="text-2xl font-black text-slate-100">{stats?.total_sessions ?? 0}</p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-xs text-slate-400">Avg Overall Score</p><p className="text-2xl font-black text-brand-400">{stats?.average_overall_score ?? 0}<span className="text-xs text-slate-500"> /10</span></p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-xs text-slate-400">Strongest Category</p><p className="text-sm font-bold text-emerald-400 truncate mt-1">{stats?.best_category || 'Take first drill'}</p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-xs text-slate-400">Focus Category</p><p className="text-sm font-bold text-amber-400 truncate mt-1">{stats?.focus_category || 'None yet'}</p></CardContent></Card>
@@ -116,7 +116,7 @@ export const MockInterviewsPage: React.FC = () => {
                 type="button"
                 onClick={() => setCategory(c)}
                 className={`px-2.5 py-1 rounded-lg text-xs font-medium ${
-                  category === c ? 'bg-brand-400 text-slate-950 font-semibold' : 'bg-slate-800 text-slate-400 hover:text-white'
+                  category === c ? 'bg-brand-400 text-white font-semibold' : 'bg-slate-800 text-slate-400 hover:text-slate-100'
                 }`}
               >
                 {c === 'all' ? 'All' : c}
@@ -164,14 +164,14 @@ export const MockInterviewsPage: React.FC = () => {
                     <Input value={role} onChange={(e) => setRole(e.target.value)} placeholder="Target role" />
                   </div>
                 </div>
-                <p className="text-base font-semibold text-white leading-relaxed">{activeQ.question_text}</p>
+                <p className="text-base font-semibold text-slate-100 leading-relaxed">{activeQ.question_text}</p>
                 <form onSubmit={handleSubmit} className="space-y-3">
                   <textarea
                     value={answer}
                     onChange={(e) => setAnswer(e.target.value)}
                     rows={6}
                     placeholder="Type your structured interview response here..."
-                    className="w-full rounded-xl bg-slate-950 border border-slate-800 p-4 text-sm text-white focus:outline-none focus:border-brand-500"
+                    className="w-full rounded-xl bg-slate-950 border border-slate-800 p-4 text-sm text-slate-100 focus:outline-none focus:border-brand-500"
                   />
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-slate-500">{answer.trim().split(/\s+/).filter(Boolean).length} words</span>
@@ -188,15 +188,15 @@ export const MockInterviewsPage: React.FC = () => {
             <Card className="border-brand-500/40 bg-brand-950/15">
               <CardContent className="p-5 space-y-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
                     <Award className="w-4 h-4 text-brand-400" /> Evaluation Scorecard
                   </h3>
                   <span className="text-2xl font-black text-brand-400">{latestResult.overall_score}/10</span>
                 </div>
                 <div className="grid grid-cols-3 gap-3 text-center">
-                  <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800"><span className="text-[10px] text-slate-400 block">Technical</span><span className="text-base font-bold text-white">{latestResult.technical_accuracy_score}</span></div>
-                  <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800"><span className="text-[10px] text-slate-400 block">Clarity</span><span className="text-base font-bold text-white">{latestResult.clarity_score}</span></div>
-                  <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800"><span className="text-[10px] text-slate-400 block">Completeness</span><span className="text-base font-bold text-white">{latestResult.completeness_score}</span></div>
+                  <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800"><span className="text-[10px] text-slate-400 block">Technical</span><span className="text-base font-bold text-slate-100">{latestResult.technical_accuracy_score}</span></div>
+                  <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800"><span className="text-[10px] text-slate-400 block">Clarity</span><span className="text-base font-bold text-slate-100">{latestResult.clarity_score}</span></div>
+                  <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800"><span className="text-[10px] text-slate-400 block">Completeness</span><span className="text-base font-bold text-slate-100">{latestResult.completeness_score}</span></div>
                 </div>
                 <p className="text-xs text-slate-300">{latestResult.feedback_json?.summary}</p>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
@@ -222,10 +222,10 @@ export const MockInterviewsPage: React.FC = () => {
                   <div
                     key={h.id}
                     onClick={() => setLatestResult(h)}
-                    className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 hover:border-slate-700 cursor-pointer flex items-center justify-between gap-3"
+                    className="p-3 rounded-xl bg-slate-850 border border-slate-800 hover:border-slate-700 cursor-pointer flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-white truncate">{h.question_text}</p>
+                      <p className="text-xs font-semibold text-slate-100 truncate">{h.question_text}</p>
                       <p className="text-[11px] text-slate-400">{h.category} • {new Date(h.created_at).toLocaleDateString()}</p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
