@@ -17,12 +17,6 @@ export const ProfileCompletenessBar: React.FC<ProfileCompletenessBarProps> = ({
 }) => {
   const percentage = completeness.total_percentage;
 
-  const getColor = (pct: number) => {
-    if (pct >= 85) return 'from-emerald-500 to-teal-400 text-emerald-400 border-emerald-500/30';
-    if (pct >= 50) return 'from-amber-500 to-orange-400 text-amber-400 border-amber-500/30';
-    return 'from-rose-500 to-pink-500 text-rose-400 border-rose-500/30';
-  };
-
   const dimensions = [
     { label: 'Basic Info', score: completeness.basic_info, max: 20 },
     { label: 'Academic Details', score: completeness.academic_info, max: 25 },
@@ -75,9 +69,9 @@ export const ProfileCompletenessBar: React.FC<ProfileCompletenessBarProps> = ({
         </div>
 
         {/* Global Progress Bar */}
-        <div className="w-full bg-slate-800/80 rounded-full h-2.5 overflow-hidden">
+        <div className="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
           <div
-            className={cn('h-full rounded-full transition-all duration-500 bg-gradient-to-r', getColor(percentage))}
+            className="h-full rounded-full transition-all duration-500 bg-brand-400"
             style={{ width: `${percentage}%` }}
           />
         </div>

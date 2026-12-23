@@ -35,7 +35,7 @@ export const Tabs: React.FC<TabsProps> = ({ tabs, activeTab, onChange, className
             className={cn(
               'flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-150 select-none cursor-pointer',
               isActive
-                ? 'bg-brand-600 text-white shadow-md shadow-brand-500/20'
+                ? 'bg-brand-400 text-slate-950 font-bold'
                 : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
             )}
           >
@@ -45,7 +45,7 @@ export const Tabs: React.FC<TabsProps> = ({ tabs, activeTab, onChange, className
               <span
                 className={cn(
                   'px-1.5 py-0.2 rounded-full text-[10px] font-bold',
-                  isActive ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-300'
+                  isActive ? 'bg-slate-950/20 text-slate-950' : 'bg-slate-800 text-slate-300'
                 )}
               >
                 {tab.badge}

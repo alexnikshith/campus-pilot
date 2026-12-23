@@ -130,15 +130,15 @@ export const DashboardPage: React.FC = () => {
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
       {/* 1. Hero Welcome & Readiness Overview */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-brand-900/60 via-slate-900 to-indigo-950/60 border border-slate-800 p-6 sm:p-8 shadow-2xl backdrop-blur-md">
+      <div className="relative overflow-hidden rounded-3xl bg-slate-900 border border-slate-800 p-6 sm:p-8">
         <div className="relative z-10 max-w-3xl space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-500/10 border border-brand-500/20 text-xs font-semibold text-brand-400">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-xs font-semibold text-brand-400">
             <Sparkles className="w-3.5 h-3.5" />
             <span>Campus Scoped: {user?.campus_name || 'Apex Institute of Technology'}</span>
           </div>
 
           <h1 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
-            Welcome back, <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-400 to-indigo-300">{user?.full_name?.split(' ')[0] || 'Student'}</span>!
+            Welcome back, <span className="text-brand-400">{user?.full_name?.split(' ')[0] || 'Student'}</span>!
           </h1>
 
           <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl">
@@ -161,14 +161,11 @@ export const DashboardPage: React.FC = () => {
             </Button>
           </div>
         </div>
-
-        {/* Ambient background blur */}
-        <div className="absolute right-0 top-0 -mt-12 -mr-12 w-96 h-96 bg-brand-600/15 rounded-full blur-3xl pointer-events-none" />
       </div>
 
       {/* Profile Completeness Alert (if incomplete) */}
       {completeness && completeness.total_percentage < 100 && (
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-2xl bg-gradient-to-r from-amber-500/10 via-slate-900 to-amber-500/5 border border-amber-500/20">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-2xl bg-slate-900 border border-brand-800">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
               <AlertCircle className="w-5 h-5" />
@@ -271,7 +268,7 @@ export const DashboardPage: React.FC = () => {
             <Card key={module.title} hoverEffect className="flex flex-col justify-between">
               <CardHeader>
                 <div className="flex items-center gap-3">
-                  <div className={`w-10 h-10 rounded-xl bg-gradient-to-tr ${module.color} flex items-center justify-center text-slate-950 shadow-lg shadow-brand-500/15`}>
+                  <div className="w-10 h-10 rounded-xl bg-brand-400 flex items-center justify-center text-slate-950">
                     <module.icon className="w-5 h-5" />
                   </div>
                   <CardTitle className="text-base">{module.title}</CardTitle>

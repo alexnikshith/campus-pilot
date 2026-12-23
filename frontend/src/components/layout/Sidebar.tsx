@@ -69,7 +69,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* 1. Brand Header */}
       <div className="flex items-center justify-between h-16 px-4 border-b border-slate-800/80">
         <div className="flex items-center space-x-3 overflow-hidden">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-500 to-brand-300 flex items-center justify-center shrink-0 shadow-lg shadow-brand-500/20">
+          <div className="w-10 h-10 rounded-xl bg-brand-400 flex items-center justify-center shrink-0">
             <GraduationCap className="w-5 h-5 text-slate-950" />
           </div>
           {!isCollapsed && (
@@ -131,8 +131,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   cn(
                     'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-all duration-150',
                     isActive
-                      ? 'bg-gradient-to-r from-brand-600/20 to-indigo-600/10 text-white font-semibold border-l-2 border-brand-400 pl-[10px]'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+                      ? 'bg-slate-800 text-brand-400 font-semibold border-l-2 border-brand-400 pl-[10px]'
+                      : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900'
                   )
                 }
                 title={isCollapsed ? item.name : undefined}
@@ -160,8 +160,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   cn(
                     'group flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-all duration-150',
                     isActive
-                      ? 'bg-gradient-to-r from-brand-600/20 to-indigo-600/10 text-white font-semibold border-l-2 border-brand-400 pl-[10px]'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+                      ? 'bg-slate-800 text-brand-400 font-semibold border-l-2 border-brand-400 pl-[10px]'
+                      : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900'
                   )
                 }
                 title={isCollapsed ? item.name : undefined}
@@ -194,8 +194,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   cn(
                     'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-all duration-150',
                     isActive
-                      ? 'bg-gradient-to-r from-brand-600/20 to-indigo-600/10 text-white font-semibold border-l-2 border-brand-400 pl-[10px]'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+                      ? 'bg-slate-800 text-brand-400 font-semibold border-l-2 border-brand-400 pl-[10px]'
+                      : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900'
                   )
                 }
                 title={isCollapsed ? 'Admin Console' : undefined}

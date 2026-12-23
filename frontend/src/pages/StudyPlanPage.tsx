@@ -182,7 +182,7 @@ export const StudyPlanPage: React.FC = () => {
             <p className="text-2xl font-black text-white">{stats?.completion_percentage ?? 0}%</p>
             <div className="w-full h-1.5 bg-slate-800 rounded-full mt-2 overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-brand-500 to-emerald-400 rounded-full transition-all"
+                className="h-full bg-brand-400 rounded-full transition-all"
                 style={{ width: `${Math.min(100, stats?.completion_percentage ?? 0)}%` }}
               />
             </div>
@@ -253,7 +253,7 @@ export const StudyPlanPage: React.FC = () => {
       ) : (
         <div className="space-y-5">
           {/* Active Plan Summary Banner */}
-          <Card className="bg-gradient-to-r from-brand-950/50 via-slate-900 to-slate-900 border-brand-500/30">
+          <Card className="bg-slate-900 border-brand-800">
             <CardContent className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">

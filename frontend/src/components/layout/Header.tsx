@@ -118,7 +118,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobileNav }) => {
             aria-expanded={isDropdownOpen}
             aria-haspopup="true"
           >
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-brand-500 to-brand-300 flex items-center justify-center font-bold text-xs text-slate-950 shadow-md shadow-brand-500/20">
+            <div className="w-8 h-8 rounded-xl bg-brand-400 flex items-center justify-center font-bold text-xs text-slate-950">
               {user?.full_name ? user.full_name.charAt(0).toUpperCase() : 'U'}
             </div>
             <div className="hidden sm:block text-left">

@@ -182,7 +182,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
                     isDone
                       ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
                       : isCurr
-                      ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/25 ring-2 ring-brand-400/50'
+                      ? 'bg-brand-400 text-slate-950 font-bold ring-1 ring-brand-500'
                       : 'bg-slate-800 text-slate-400'
                   }`}
                 >
@@ -322,8 +322,8 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
                     onClick={() => toggleTargetRole(role)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all select-none cursor-pointer border ${
                       selected
-                        ? 'bg-brand-600 text-white border-brand-500 shadow-md shadow-brand-500/20'
-                        : 'bg-slate-900 text-slate-300 border-slate-700/80 hover:border-slate-600 hover:bg-slate-800'
+                        ? 'bg-brand-400 text-slate-950 border-brand-500 font-bold'
+                        : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-600 hover:bg-slate-800'
                     }`}
                   >
                     {selected && <Check className="w-3.5 h-3.5 inline mr-1" />}
