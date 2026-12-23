@@ -3,6 +3,7 @@ from typing import List, Optional
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.campus import campuses_match
 from app.core.exceptions import EntityNotFoundException, ForbiddenException
 from app.models.facility import FacilityTicket
 from app.models.user import User
@@ -61,11 +62,7 @@ class FacilityService:
         category: Optional[str] = None,
     ) -> List[FacilityTicketResponse]:
         stmt = select(FacilityTicket).options(joinedload(FacilityTicket.reporter))
-        if user.role == "admin":
-            pass
-        elif user.role == "campus_staff":
-            stmt = stmt.where(FacilityTicket.campus_name == user.campus_name)
-        else:
+        if user.role == "student":
             stmt = stmt.where(FacilityTicket.reporter_id == user.id)
 
         if status_filter and status_filter.lower() != "all":
@@ -74,7 +71,10 @@ class FacilityService:
             stmt = stmt.where(FacilityTicket.issue_category == category)
 
         stmt = stmt.order_by(FacilityTicket.created_at.desc(), FacilityTicket.id.desc())
-        return [_to_resp(t) for t in db.scalars(stmt).all()]
+        rows = db.scalars(stmt).all()
+        if user.role == "campus_staff":
+            rows = [t for t in rows if campuses_match(t.campus_name, user.campus_name)]
+        return [_to_resp(t) for t in rows]
 
     def get_ticket(self, db: Session, user: User, ticket_id: int) -> FacilityTicketResponse:
         t = db.scalars(
@@ -84,7 +84,7 @@ class FacilityService:
             raise EntityNotFoundException("FacilityTicket", ticket_id)
         if user.role == "student" and t.reporter_id != user.id:
             raise ForbiddenException("You can only view your own facility maintenance tickets.")
-        if user.role == "campus_staff" and t.campus_name != user.campus_name:
+        if user.role == "campus_staff" and not campuses_match(t.campus_name, user.campus_name):
             raise ForbiddenException("Ticket belongs to a different campus.")
         return _to_resp(t)
 
@@ -98,7 +98,7 @@ class FacilityService:
         t = db.get(FacilityTicket, ticket_id)
         if not t:
             raise EntityNotFoundException("FacilityTicket", ticket_id)
-        if user.role == "campus_staff" and t.campus_name != user.campus_name:
+        if user.role == "campus_staff" and not campuses_match(t.campus_name, user.campus_name):
             raise ForbiddenException("Ticket belongs to a different campus.")
 
         t.status = payload.status

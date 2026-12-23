@@ -2,6 +2,7 @@ from typing import List, Optional
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.campus import campuses_match
 from app.core.exceptions import EntityNotFoundException, ForbiddenException
 from app.models.community import CampusClub, ClubMembership, CommunityPost, TeamRequest
 from app.models.user import User
@@ -40,12 +41,12 @@ class CommunityService:
             joinedload(CampusClub.lead_user),
             joinedload(CampusClub.memberships),
         )
-        if user.role != "admin":
-            stmt = stmt.where(CampusClub.campus_name == user.campus_name)
         if category and category.lower() != "all":
             stmt = stmt.where(CampusClub.category == category)
         stmt = stmt.order_by(CampusClub.name.asc())
         clubs = db.scalars(stmt).unique().all()
+        if user.role != "admin":
+            clubs = [c for c in clubs if campuses_match(c.campus_name, user.campus_name)]
         return [_club_resp(c, user) for c in clubs]
 
     def create_club(self, db: Session, user: User, payload: ClubCreateRequest) -> ClubResponse:
@@ -73,7 +74,7 @@ class CommunityService:
         club = db.get(CampusClub, club_id)
         if not club:
             raise EntityNotFoundException("CampusClub", club_id)
-        if user.role != "admin" and club.campus_name != user.campus_name:
+        if user.role != "admin" and not campuses_match(club.campus_name, user.campus_name):
             raise ForbiddenException("You can only join clubs on your own campus.")
         existing = db.scalar(
             select(ClubMembership).where(
@@ -98,12 +99,12 @@ class CommunityService:
         tag: Optional[str] = None,
     ) -> List[CommunityPostResponse]:
         stmt = select(CommunityPost).options(joinedload(CommunityPost.author))
-        if user.role != "admin":
-            stmt = stmt.where(CommunityPost.campus_name == user.campus_name)
         if post_type and post_type.lower() != "all":
             stmt = stmt.where(CommunityPost.post_type == post_type)
         stmt = stmt.order_by(CommunityPost.created_at.desc(), CommunityPost.id.desc())
         posts = db.scalars(stmt).all()
+        if user.role != "admin":
+            posts = [p for p in posts if campuses_match(p.campus_name, user.campus_name)]
         if tag:
             t_low = tag.lower()
             posts = [p for p in posts if any(t_low in x.lower() for x in (p.tags or []))]
@@ -167,12 +168,12 @@ class CommunityService:
         status_filter: Optional[str] = None,
     ) -> List[TeamRequestResponse]:
         stmt = select(TeamRequest).options(joinedload(TeamRequest.creator))
-        if user.role != "admin":
-            stmt = stmt.where(TeamRequest.campus_name == user.campus_name)
         if status_filter and status_filter.lower() != "all":
             stmt = stmt.where(TeamRequest.status == status_filter)
         stmt = stmt.order_by(TeamRequest.created_at.desc(), TeamRequest.id.desc())
         reqs = db.scalars(stmt).all()
+        if user.role != "admin":
+            reqs = [r for r in reqs if campuses_match(r.campus_name, user.campus_name)]
         return [
             TeamRequestResponse(
                 id=r.id,

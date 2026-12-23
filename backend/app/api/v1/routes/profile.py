@@ -33,6 +33,23 @@ def get_profile_taxonomy():
 
 
 @router.get(
+    "/campuses",
+    response_model=ResponseEnvelope[list[str]],
+    summary="List registered campuses for autocomplete",
+    description="Public endpoint returning unique campus names so students pick a consistent institution name."
+)
+def list_registered_campuses(db: Session = Depends(get_db)):
+    from sqlalchemy import select
+    rows = db.scalars(select(User.campus_name).distinct()).all()
+    unique = sorted({r.strip() for r in rows if r and r.strip()})
+    return ResponseEnvelope(
+        success=True,
+        data=unique,
+        message="Registered campuses retrieved successfully"
+    )
+
+
+@router.get(
     "",
     response_model=ResponseEnvelope[StudentProfileResponse],
     summary="Get current user academic profile",

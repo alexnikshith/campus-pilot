@@ -1,23 +1,37 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { GraduationCap, Mail, Lock, User, Building2, ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Button, Input, Card, CardContent } from '../components/ui';
+import apiClient from '../lib/api';
 
 export const RegisterPage: React.FC = () => {
   const { register: registerUser } = useAuth();
   const { error: toastError, success: toastSuccess } = useToast();
   const navigate = useNavigate();
 
+  const [knownCampuses, setKnownCampuses] = useState<string[]>([]);
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
     password: '',
-    campusName: 'Apex Institute of Technology',
+    campusName: '',
     department: 'Computer Science and Engineering',
     academicYear: 3,
   });
+
+  useEffect(() => {
+    apiClient
+      .get('/profile/campuses')
+      .then((res) => {
+        const list = res.data?.data;
+        if (Array.isArray(list)) setKnownCampuses(list);
+      })
+      .catch(() => {
+        // Silent fallback to free-text entry
+      });
+  }, []);
 
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -136,16 +150,23 @@ export const RegisterPage: React.FC = () => {
 
               <Input
                 label="Campus Name"
-                placeholder="Apex Institute of Technology"
+                placeholder="Select or type your university campus"
+                list="campus-suggestions"
                 value={formData.campusName}
                 onChange={(e) => {
                   setFormData({ ...formData, campusName: e.target.value });
                   if (errors.campusName) setErrors({ ...errors, campusName: '' });
                 }}
                 error={errors.campusName}
+                helperText="Pick an existing campus name to connect with classmates instantly."
                 leftIcon={<Building2 className="w-4 h-4" />}
                 required
               />
+              <datalist id="campus-suggestions">
+                {knownCampuses.map((c) => (
+                  <option key={c} value={c} />
+                ))}
+              </datalist>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">

@@ -3,6 +3,7 @@ from typing import List, Optional
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.campus import campuses_match
 from app.core.exceptions import EntityNotFoundException, ForbiddenException
 from app.models.marketplace import MarketplaceItem
 from app.models.user import User
@@ -40,11 +41,9 @@ class MarketplaceService:
         search: Optional[str] = None,
         max_price: Optional[Decimal] = None,
         status_filter: Optional[str] = None,
+        scope: str = "campus",
     ) -> List[MarketplaceItemResponse]:
         stmt = select(MarketplaceItem).options(joinedload(MarketplaceItem.seller))
-        # Strict campus-trust scoping (admins can oversee across campuses)
-        if user.role != "admin":
-            stmt = stmt.where(MarketplaceItem.campus_name == user.campus_name)
         if category and category.lower() != "all":
             stmt = stmt.where(MarketplaceItem.category == category)
         if condition and condition.lower() != "all":
@@ -58,9 +57,18 @@ class MarketplaceService:
         stmt = stmt.order_by(MarketplaceItem.created_at.desc(), MarketplaceItem.id.desc())
 
         items = db.scalars(stmt).all()
+        # Smart campus scoping by default; admins or explicit scope='all' see all campuses
+        if user.role != "admin" and scope != "all":
+            items = [i for i in items if campuses_match(i.campus_name, user.campus_name)]
         if search:
             q = search.lower()
-            items = [i for i in items if q in i.title.lower() or q in i.description.lower()]
+            items = [
+                i for i in items
+                if q in i.title.lower()
+                or q in i.description.lower()
+                or q in i.campus_name.lower()
+                or (i.seller and q in i.seller.full_name.lower())
+            ]
         return [_to_response(i, user) for i in items]
 
     def list_my_items(self, db: Session, user: User) -> List[MarketplaceItemResponse]:
@@ -80,7 +88,7 @@ class MarketplaceService:
         ).first()
         if not item:
             raise EntityNotFoundException("MarketplaceItem", item_id)
-        if user.role != "admin" and item.campus_name != user.campus_name:
+        if user.role != "admin" and not campuses_match(item.campus_name, user.campus_name):
             raise ForbiddenException("This listing belongs to a different campus.")
         return _to_response(item, user)
 

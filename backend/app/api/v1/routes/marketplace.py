@@ -24,6 +24,7 @@ def list_marketplace_items(
     search: Optional[str] = Query(None),
     max_price: Optional[Decimal] = Query(None),
     status_filter: Optional[str] = Query(None, alias="status"),
+    scope: str = Query("campus", pattern="^(campus|all)$"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
@@ -35,6 +36,7 @@ def list_marketplace_items(
         search=search,
         max_price=max_price,
         status_filter=status_filter,
+        scope=scope,
     )
     return ResponseEnvelope(success=True, data=items, message="Campus marketplace listings retrieved")
 

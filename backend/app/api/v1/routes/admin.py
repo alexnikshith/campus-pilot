@@ -4,6 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_active_user, require_role
+from app.core.campus import campuses_match
 from app.core.exceptions import EntityNotFoundException
 from app.db.session import get_db
 from app.models.assessment import Assessment, AssessmentAttempt, Question
@@ -80,15 +81,18 @@ def get_dashboard_summary(
         lecture_notes_count=db.scalar(select(func.count(LectureNote.id)).where(LectureNote.user_id == current_user.id)) or 0,
         saved_opportunities_count=db.scalar(select(func.count(SavedOpportunity.id)).where(SavedOpportunity.user_id == current_user.id)) or 0,
         active_applications_count=db.scalar(select(func.count(ApplicationTracking.id)).where(ApplicationTracking.user_id == current_user.id)) or 0,
-        campus_marketplace_count=db.scalar(
-            select(func.count(MarketplaceItem.id)).where(
-                MarketplaceItem.campus_name == current_user.campus_name,
-                MarketplaceItem.status == "available",
-            )
-        ) or 0,
-        campus_clubs_count=db.scalar(
-            select(func.count(CampusClub.id)).where(CampusClub.campus_name == current_user.campus_name)
-        ) or 0,
+        campus_marketplace_count=sum(
+            1
+            for cname in db.scalars(
+                select(MarketplaceItem.campus_name).where(MarketplaceItem.status == "available")
+            ).all()
+            if current_user.role == "admin" or campuses_match(cname, current_user.campus_name)
+        ),
+        campus_clubs_count=sum(
+            1
+            for cname in db.scalars(select(CampusClub.campus_name)).all()
+            if current_user.role == "admin" or campuses_match(cname, current_user.campus_name)
+        ),
         open_tickets_count=db.scalar(
             select(func.count(FacilityTicket.id)).where(
                 FacilityTicket.reporter_id == current_user.id,

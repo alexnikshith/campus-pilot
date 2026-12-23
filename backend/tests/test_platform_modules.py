@@ -435,3 +435,47 @@ def test_opportunities_marketplace_community_facility_and_admin(client: TestClie
     assert dash.status_code == 200
     assert dash.json()["data"]["active_applications_count"] == 1
     assert dash.json()["data"]["campus_clubs_count"] == 1
+
+
+def test_smart_campus_matching_and_isolation(client: TestClient):
+    from app.core.campus import campuses_match
+
+    # Unit checks
+    assert campuses_match("amrita", "amrita vishwa vidyapeetham , coimbatore") is True
+    assert campuses_match("Amrita Coimbatore", "amrita vishwa vidyapeetham, coimbatore") is True
+    assert campuses_match("Apex Campus", "Beta Campus") is False
+    assert campuses_match("IIT Delhi", "IIT Bombay") is False
+
+    # End-to-end Marketplace test with abbreviated campus name
+    h1, _ = register_and_login(client, "nik1@amrita.edu", campus_name="amrita vishwa vidyapeetham , coimbatore")
+    h2, _ = register_and_login(client, "nik2@amrita.edu", campus_name="amrita")
+    h_other, _ = register_and_login(client, "other@mit.edu", campus_name="MIT Manipal")
+
+    post = client.post(
+        "/api/v1/marketplace/items",
+        json={
+            "title": "Casio Scientific Calculator",
+            "category": "calculators_lab",
+            "description": "Working perfectly with cover.",
+            "price": 700,
+            "condition": "like_new",
+            "contact_method": "campus_email",
+            "contact_details": "nik1@amrita.edu",
+        },
+        headers=h1,
+    )
+    assert post.status_code == 201
+
+    # Sibling student with shortened campus name sees the listing immediately
+    seen_by_h2 = client.get("/api/v1/marketplace/items", headers=h2).json()["data"]
+    assert len(seen_by_h2) == 1
+    assert seen_by_h2[0]["title"] == "Casio Scientific Calculator"
+
+    # Unrelated campus does NOT see it by default, but CAN see it with scope=all
+    assert len(client.get("/api/v1/marketplace/items", headers=h_other).json()["data"]) == 0
+    assert len(client.get("/api/v1/marketplace/items?scope=all", headers=h_other).json()["data"]) == 1
+
+    # Public campuses autocomplete lists unique registered names
+    campuses = client.get("/api/v1/profile/campuses").json()["data"]
+    assert "amrita" in campuses
+    assert "MIT Manipal" in campuses

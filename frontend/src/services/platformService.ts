@@ -232,7 +232,7 @@ export const opportunityService = {
 };
 
 export const marketplaceService = {
-  async list(params?: { category?: string; search?: string; status?: string }): Promise<MarketplaceItemRecord[]> {
+  async list(params?: { category?: string; condition?: string; search?: string; status?: string; scope?: 'campus' | 'all' }): Promise<MarketplaceItemRecord[]> {
     const res = await apiClient.get<ApiResponse<MarketplaceItemRecord[]>>('/marketplace/items', { params });
     return res.data.data;
   },
