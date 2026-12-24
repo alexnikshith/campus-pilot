@@ -14,6 +14,7 @@ from app.models.community import (
     CommunityPost,
     CommunityPostComment,
     CommunityPostLike,
+    TeamJoinRequest,
     TeamRequest,
 )
 from app.models.user import User
@@ -30,6 +31,8 @@ from app.schemas.community import (
     CommunityPostCommentResponse,
     CommunityPostCreate,
     CommunityPostResponse,
+    TeamJoinRequestCreate,
+    TeamJoinRequestResponse,
     TeamRequestCreate,
     TeamRequestResponse,
 )
@@ -47,6 +50,7 @@ def _ensure_engagement_tables(db: Session) -> None:
         ClubMessage.__table__,
         ClubEvent.__table__,
         ClubEventRSVP.__table__,
+        TeamJoinRequest.__table__,
     )
     try:
         for tbl in tables:
@@ -577,37 +581,64 @@ class CommunityService:
         db.commit()
 
     # --- Team Requests ---
+    def _serialize_team_request(self, r: TeamRequest, user: User) -> TeamRequestResponse:
+        jrs = r.join_requests or []
+        is_owner_or_mod = r.creator_id == user.id or user.role in ("admin", "campus_staff")
+        mine = next((jr for jr in jrs if jr.applicant_id == user.id), None)
+        return TeamRequestResponse(
+            id=r.id,
+            creator_id=r.creator_id,
+            creator_name=r.creator.full_name if r.creator else "Student",
+            creator_email=r.creator.email if r.creator else "",
+            campus_name=r.campus_name,
+            event_or_project_name=r.event_or_project_name,
+            roles_needed=r.roles_needed or [],
+            description=r.description,
+            status=r.status,
+            is_creator=(r.creator_id == user.id),
+            join_requests_count=len(jrs),
+            my_join_status=mine.status if mine else None,
+            join_requests=[
+                TeamJoinRequestResponse(
+                    id=jr.id,
+                    team_request_id=jr.team_request_id,
+                    applicant_id=jr.applicant_id,
+                    applicant_name=jr.applicant.full_name if jr.applicant else "Student",
+                    applicant_email=jr.applicant.email if jr.applicant else "",
+                    role_applied=jr.role_applied,
+                    message=jr.message,
+                    status=jr.status,
+                    created_at=jr.created_at,
+                )
+                for jr in sorted(jrs, key=lambda x: x.created_at, reverse=True)
+            ]
+            if is_owner_or_mod
+            else [],
+            created_at=r.created_at,
+            updated_at=r.updated_at,
+        )
+
     def list_team_requests(
         self,
         db: Session,
         user: User,
         status_filter: Optional[str] = None,
     ) -> List[TeamRequestResponse]:
-        stmt = select(TeamRequest).options(joinedload(TeamRequest.creator))
+        _ensure_engagement_tables(db)
+        stmt = select(TeamRequest).options(
+            joinedload(TeamRequest.creator),
+            joinedload(TeamRequest.join_requests).joinedload(TeamJoinRequest.applicant),
+        )
         if status_filter and status_filter.lower() != "all":
             stmt = stmt.where(TeamRequest.status == status_filter)
         stmt = stmt.order_by(TeamRequest.created_at.desc(), TeamRequest.id.desc())
-        reqs = db.scalars(stmt).all()
+        reqs = db.scalars(stmt).unique().all()
         if user.role != "admin":
             reqs = [r for r in reqs if campuses_match(r.campus_name, user.campus_name)]
-        return [
-            TeamRequestResponse(
-                id=r.id,
-                creator_id=r.creator_id,
-                creator_name=r.creator.full_name if r.creator else "Student",
-                campus_name=r.campus_name,
-                event_or_project_name=r.event_or_project_name,
-                roles_needed=r.roles_needed or [],
-                description=r.description,
-                status=r.status,
-                is_creator=(r.creator_id == user.id),
-                created_at=r.created_at,
-                updated_at=r.updated_at,
-            )
-            for r in reqs
-        ]
+        return [self._serialize_team_request(r, user) for r in reqs]
 
     def create_team_request(self, db: Session, user: User, payload: TeamRequestCreate) -> TeamRequestResponse:
+        _ensure_engagement_tables(db)
         tr = TeamRequest(
             creator_id=user.id,
             campus_name=user.campus_name,
@@ -623,20 +654,137 @@ class CommunityService:
             id=tr.id,
             creator_id=tr.creator_id,
             creator_name=user.full_name,
+            creator_email=user.email,
             campus_name=tr.campus_name,
             event_or_project_name=tr.event_or_project_name,
             roles_needed=tr.roles_needed or [],
             description=tr.description,
             status=tr.status,
             is_creator=True,
+            join_requests_count=0,
+            my_join_status=None,
+            join_requests=[],
             created_at=tr.created_at,
             updated_at=tr.updated_at,
         )
 
-    def update_team_request_status(self, db: Session, user: User, req_id: int, new_status: str) -> TeamRequestResponse:
-        tr = db.scalars(
-            select(TeamRequest).options(joinedload(TeamRequest.creator)).where(TeamRequest.id == req_id)
+    def delete_team_request(self, db: Session, user: User, req_id: int) -> None:
+        tr = db.get(TeamRequest, req_id)
+        if not tr:
+            raise EntityNotFoundException("TeamRequest", req_id)
+        if tr.creator_id != user.id and user.role not in ("admin", "campus_staff"):
+            raise ForbiddenException("Only the creator or admin can delete this team request.")
+        db.delete(tr)
+        db.commit()
+
+    def apply_to_team_request(
+        self, db: Session, user: User, req_id: int, payload: TeamJoinRequestCreate
+    ) -> TeamJoinRequestResponse:
+        _ensure_engagement_tables(db)
+        tr = db.get(TeamRequest, req_id)
+        if not tr:
+            raise EntityNotFoundException("TeamRequest", req_id)
+        if tr.creator_id == user.id:
+            raise ForbiddenException("You already own this team request.")
+        if user.role != "admin" and not campuses_match(tr.campus_name, user.campus_name):
+            raise ForbiddenException("You can only apply to team requests on your campus.")
+
+        existing = db.scalar(
+            select(TeamJoinRequest).where(
+                TeamJoinRequest.team_request_id == req_id,
+                TeamJoinRequest.applicant_id == user.id,
+            )
+        )
+        if existing:
+            existing.role_applied = payload.role_applied.strip()
+            existing.message = payload.message.strip()
+            existing.status = "pending"
+            jr = existing
+        else:
+            jr = TeamJoinRequest(
+                team_request_id=req_id,
+                applicant_id=user.id,
+                role_applied=payload.role_applied.strip(),
+                message=payload.message.strip(),
+                status="pending",
+            )
+            db.add(jr)
+        db.commit()
+        db.refresh(jr)
+
+        create_notification(
+            db,
+            recipient_id=tr.creator_id,
+            actor_id=user.id,
+            actor_name=user.full_name,
+            notif_type="team_join",
+            title=f"Team Join Request: {tr.event_or_project_name}",
+            message=f"{user.full_name} ({user.email}) applied as {jr.role_applied}.",
+            link="/community",
+        )
+        return TeamJoinRequestResponse(
+            id=jr.id,
+            team_request_id=jr.team_request_id,
+            applicant_id=jr.applicant_id,
+            applicant_name=user.full_name,
+            applicant_email=user.email,
+            role_applied=jr.role_applied,
+            message=jr.message,
+            status=jr.status,
+            created_at=jr.created_at,
+        )
+
+    def respond_to_join_request(
+        self, db: Session, user: User, join_id: int, new_status: str
+    ) -> TeamJoinRequestResponse:
+        _ensure_engagement_tables(db)
+        jr = db.scalars(
+            select(TeamJoinRequest)
+            .options(joinedload(TeamJoinRequest.applicant), joinedload(TeamJoinRequest.team_request))
+            .where(TeamJoinRequest.id == join_id)
         ).first()
+        if not jr:
+            raise EntityNotFoundException("TeamJoinRequest", join_id)
+        tr = jr.team_request
+        if tr.creator_id != user.id and user.role not in ("admin", "campus_staff"):
+            raise ForbiddenException("Only the team creator can accept or decline applicants.")
+
+        jr.status = new_status
+        db.commit()
+        db.refresh(jr)
+
+        create_notification(
+            db,
+            recipient_id=jr.applicant_id,
+            actor_id=user.id,
+            actor_name=user.full_name,
+            notif_type="team_join",
+            title=f"Team Request {new_status.capitalize()}",
+            message=f"{user.full_name} {new_status} your request to join '{tr.event_or_project_name}'.",
+            link="/community",
+        )
+        return TeamJoinRequestResponse(
+            id=jr.id,
+            team_request_id=jr.team_request_id,
+            applicant_id=jr.applicant_id,
+            applicant_name=jr.applicant.full_name if jr.applicant else "Student",
+            applicant_email=jr.applicant.email if jr.applicant else "",
+            role_applied=jr.role_applied,
+            message=jr.message,
+            status=jr.status,
+            created_at=jr.created_at,
+        )
+
+    def update_team_request_status(self, db: Session, user: User, req_id: int, new_status: str) -> TeamRequestResponse:
+        _ensure_engagement_tables(db)
+        tr = db.scalars(
+            select(TeamRequest)
+            .options(
+                joinedload(TeamRequest.creator),
+                joinedload(TeamRequest.join_requests).joinedload(TeamJoinRequest.applicant),
+            )
+            .where(TeamRequest.id == req_id)
+        ).unique().first()
         if not tr:
             raise EntityNotFoundException("TeamRequest", req_id)
         if tr.creator_id != user.id and user.role not in ("admin", "campus_staff"):
@@ -644,19 +792,7 @@ class CommunityService:
         tr.status = new_status
         db.commit()
         db.refresh(tr)
-        return TeamRequestResponse(
-            id=tr.id,
-            creator_id=tr.creator_id,
-            creator_name=tr.creator.full_name if tr.creator else "Student",
-            campus_name=tr.campus_name,
-            event_or_project_name=tr.event_or_project_name,
-            roles_needed=tr.roles_needed or [],
-            description=tr.description,
-            status=tr.status,
-            is_creator=(tr.creator_id == user.id),
-            created_at=tr.created_at,
-            updated_at=tr.updated_at,
-        )
+        return self._serialize_team_request(tr, user)
 
 
 community_service = CommunityService()

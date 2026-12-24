@@ -18,6 +18,9 @@ from app.schemas.community import (
     CommunityPostCommentResponse,
     CommunityPostCreate,
     CommunityPostResponse,
+    TeamJoinRequestCreate,
+    TeamJoinRequestResponse,
+    TeamJoinRequestStatusUpdate,
     TeamRequestCreate,
     TeamRequestResponse,
     TeamRequestStatusUpdate,
@@ -232,3 +235,35 @@ def update_team_request_status(
 ):
     item = community_service.update_team_request_status(db, current_user, req_id, payload.status)
     return ResponseEnvelope(success=True, data=item, message=f"Team request marked {item.status}")
+
+
+@router.delete("/team-requests/{req_id}", response_model=ResponseEnvelope[dict])
+def delete_team_request(
+    req_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    community_service.delete_team_request(db, current_user, req_id)
+    return ResponseEnvelope(success=True, data={"deleted_id": req_id}, message="Team request deleted")
+
+
+@router.post("/team-requests/{req_id}/apply", response_model=ResponseEnvelope[TeamJoinRequestResponse], status_code=status.HTTP_201_CREATED)
+def apply_to_team_request(
+    req_id: int,
+    payload: TeamJoinRequestCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    jr = community_service.apply_to_team_request(db, current_user, req_id, payload)
+    return ResponseEnvelope(success=True, data=jr, message="Join request sent to team lead")
+
+
+@router.patch("/team-join-requests/{join_id}/status", response_model=ResponseEnvelope[TeamJoinRequestResponse])
+def respond_to_team_join_request(
+    join_id: int,
+    payload: TeamJoinRequestStatusUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    jr = community_service.respond_to_join_request(db, current_user, join_id, payload.status)
+    return ResponseEnvelope(success=True, data=jr, message=f"Applicant marked {jr.status}")

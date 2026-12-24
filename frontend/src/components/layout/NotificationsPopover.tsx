@@ -118,7 +118,7 @@ export const NotificationsPopover: React.FC = () => {
   const iconForType = (type: string) => {
     if (type === 'like') return <Heart className="w-4 h-4 text-rose-500" fill="currentColor" />;
     if (type === 'comment') return <MessageCircle className="w-4 h-4 text-brand-400" />;
-    if (type === 'club_join') return <UserPlus className="w-4 h-4 text-emerald-600" />;
+    if (type === 'club_join' || type === 'team_join') return <UserPlus className="w-4 h-4 text-emerald-600" />;
     if (type === 'club_event' || type === 'event_rsvp') return <Calendar className="w-4 h-4 text-amber-600" />;
     if (type === 'club_message') return <Megaphone className="w-4 h-4 text-brand-400" />;
     if (type === 'role_change') return <ShieldCheck className="w-4 h-4 text-brand-400" />;

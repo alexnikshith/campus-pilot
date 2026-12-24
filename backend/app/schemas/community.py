@@ -134,17 +134,42 @@ class TeamRequestStatusUpdate(BaseModel):
     status: str = Field(pattern="^(open|filled|closed)$")
 
 
+class TeamJoinRequestCreate(BaseModel):
+    role_applied: str = Field(min_length=1, max_length=80)
+    message: str = Field(default="", max_length=1000)
+
+
+class TeamJoinRequestStatusUpdate(BaseModel):
+    status: str = Field(pattern="^(accepted|declined)$")
+
+
+class TeamJoinRequestResponse(BaseModel):
+    id: int
+    team_request_id: int
+    applicant_id: int
+    applicant_name: str
+    applicant_email: str
+    role_applied: str
+    message: str
+    status: str
+    created_at: datetime
+
+
 class TeamRequestResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     creator_id: int
     creator_name: str = "Student"
+    creator_email: str = ""
     campus_name: str
     event_or_project_name: str
     roles_needed: List[str] = Field(default_factory=list)
     description: str
     status: str
     is_creator: bool = False
+    join_requests_count: int = 0
+    my_join_status: Optional[str] = None
+    join_requests: List[TeamJoinRequestResponse] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime

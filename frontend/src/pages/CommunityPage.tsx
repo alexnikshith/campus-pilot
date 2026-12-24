@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Check,
+  Copy,
   Heart,
+  Mail,
   MessageCircle,
   MessageSquare,
   Plus,
@@ -48,6 +51,58 @@ export const CommunityPage: React.FC = () => {
   const [clubCategory, setClubCategory] = useState('coding');
   const [clubDesc, setClubDesc] = useState('');
   const [activeClubId, setActiveClubId] = useState<number | null>(null);
+
+  // Team Finder contact & join request state
+  const [copiedEmail, setCopiedEmail] = useState<string | null>(null);
+  const [applyTeam, setApplyTeam] = useState<TeamRequestRecord | null>(null);
+  const [applyRole, setApplyRole] = useState('');
+  const [applyMsg, setApplyMsg] = useState('');
+  const [applyingTeam, setApplyingTeam] = useState(false);
+
+  const handleCopyEmail = async (email: string) => {
+    try {
+      await navigator.clipboard.writeText(email);
+      setCopiedEmail(email);
+      toastSuccess(`Copied ${email}`);
+      setTimeout(() => setCopiedEmail((prev) => (prev === email ? null : prev)), 2000);
+    } catch {
+      toastError('Could not copy email.');
+    }
+  };
+
+  const handleApplyToTeam = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!applyTeam || !applyRole.trim()) {
+      toastError('Select or enter the role you are applying for.');
+      return;
+    }
+    setApplyingTeam(true);
+    try {
+      await communityService.applyToTeam(applyTeam.id, {
+        role_applied: applyRole.trim(),
+        message: applyMsg.trim(),
+      });
+      toastSuccess(`Join request sent to ${applyTeam.creator_name}!`);
+      setApplyTeam(null);
+      setApplyRole('');
+      setApplyMsg('');
+      loadData({ silent: true });
+    } catch (err: any) {
+      toastError(err?.message || 'Could not send join request.');
+    } finally {
+      setApplyingTeam(false);
+    }
+  };
+
+  const handleRespondApplicant = async (joinId: number, status: 'accepted' | 'declined') => {
+    try {
+      await communityService.respondToJoinRequest(joinId, status);
+      toastSuccess(`Applicant ${status}! They've been notified.`);
+      loadData({ silent: true });
+    } catch (err: any) {
+      toastError(err?.message || 'Could not update applicant status.');
+    }
+  };
 
   const loadData = useCallback(async (opts?: { silent?: boolean }) => {
     if (!opts?.silent) setLoading(true);
@@ -454,36 +509,163 @@ export const CommunityPage: React.FC = () => {
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {teams.map((tr) => (
-            <Card key={tr.id}>
-              <CardContent className="p-5 space-y-3">
-                <div className="flex items-center justify-between">
-                  <Badge variant={tr.status === 'open' ? 'success' : 'default'}>{tr.status}</Badge>
-                  <span className="text-xs text-slate-400">by {tr.creator_name}</span>
-                </div>
-                <h3 className="text-base font-bold text-slate-100">{tr.event_or_project_name}</h3>
-                <p className="text-xs text-slate-300">{tr.description}</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {tr.roles_needed.map((r) => <Badge key={r} variant="warning">{r}</Badge>)}
-                </div>
-                {tr.is_creator && tr.status === 'open' && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={async () => {
-                      await communityService.updateTeamRequestStatus(tr.id, 'filled');
-                      toastSuccess('Marked team as filled');
-                      loadData();
-                    }}
-                  >
-                    Mark Filled
-                  </Button>
-                )}
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+        teams.length === 0 ? (
+          <Card><CardContent className="p-10 text-center text-sm text-slate-400">No open team requests yet. Click &ldquo;Find Teammates&rdquo; to post yours!</CardContent></Card>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {teams.map((tr) => {
+              const canManageTeam = tr.is_creator || isAdminOrStaff;
+              const applicants = tr.join_requests ?? [];
+              return (
+                <Card key={tr.id}>
+                  <CardContent className="p-5 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant={tr.status === 'open' ? 'success' : 'default'} className="capitalize">{tr.status}</Badge>
+                        <span className="text-xs font-medium text-slate-300">by {tr.creator_name}</span>
+                      </div>
+                      {canManageTeam && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await communityService.deleteTeamRequest(tr.id);
+                              toastSuccess('Team request deleted.');
+                              loadData({ silent: true });
+                            } catch (err: any) {
+                              toastError(err?.message || 'Could not delete team request.');
+                            }
+                          }}
+                          className="p-1 text-slate-400 hover:text-rose-400"
+                          title="Delete team request"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+
+                    <h3 className="text-base font-bold text-slate-100">{tr.event_or_project_name}</h3>
+                    <p className="text-xs text-slate-200 leading-relaxed">{tr.description}</p>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {tr.roles_needed.map((r) => <Badge key={r} variant="warning">{r}</Badge>)}
+                    </div>
+
+                    {/* Direct Lead Contact Box */}
+                    {tr.creator_email && (
+                      <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2 text-xs">
+                        <a
+                          href={`mailto:${tr.creator_email}?subject=${encodeURIComponent(`Team Request: ${tr.event_or_project_name}`)}`}
+                          className="inline-flex items-center gap-1.5 text-brand-400 hover:underline font-medium truncate"
+                        >
+                          <Mail className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">{tr.creator_email}</span>
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyEmail(tr.creator_email!)}
+                          className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-slate-800 hover:border-brand-300 text-[11px] font-medium text-slate-200"
+                        >
+                          {copiedEmail === tr.creator_email ? (
+                            <>
+                              <Check className="w-3 h-3 text-emerald-500" /> Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3 h-3" /> Copy
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Action Bar */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+                      {!tr.is_creator && tr.status === 'open' ? (
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant={tr.my_join_status ? 'outline' : 'primary'}
+                            size="sm"
+                            leftIcon={<UserPlus className="w-3.5 h-3.5" />}
+                            onClick={() => {
+                              setApplyTeam(tr);
+                              setApplyRole(tr.roles_needed[0] || '');
+                              setApplyMsg('');
+                            }}
+                          >
+                            {tr.my_join_status === 'accepted'
+                              ? 'Accepted! (View)'
+                              : tr.my_join_status === 'pending'
+                                ? 'Request Sent (Update)'
+                                : tr.my_join_status === 'declined'
+                                  ? 'Re-apply'
+                                  : 'Request to Join'}
+                          </Button>
+                          {tr.my_join_status && (
+                            <Badge variant={tr.my_join_status === 'accepted' ? 'success' : tr.my_join_status === 'declined' ? 'danger' : 'warning'} className="capitalize">
+                              {tr.my_join_status}
+                            </Badge>
+                          )}
+                        </div>
+                      ) : canManageTeam && tr.status === 'open' ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={async () => {
+                            await communityService.updateTeamRequestStatus(tr.id, 'filled');
+                            toastSuccess('Marked team as filled');
+                            loadData({ silent: true });
+                          }}
+                        >
+                          Mark Filled
+                        </Button>
+                      ) : <span />}
+                      <span className="text-[11px] text-slate-400">
+                        {tr.join_requests_count ?? applicants.length} applicant{(tr.join_requests_count ?? applicants.length) === 1 ? '' : 's'}
+                      </span>
+                    </div>
+
+                    {/* Applicants Queue (Creator / Admin Only) */}
+                    {canManageTeam && applicants.length > 0 && (
+                      <div className="pt-3 border-t border-slate-800 space-y-2">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          Incoming Requests ({applicants.length})
+                        </p>
+                        {applicants.map((jr) => (
+                          <div key={jr.id} className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5 text-xs">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div>
+                                <span className="font-bold text-slate-100">{jr.applicant_name}</span>
+                                <span className="ml-2 text-[11px] text-brand-400">{jr.applicant_email}</span>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <Badge variant="warning">{jr.role_applied}</Badge>
+                                <Badge variant={jr.status === 'accepted' ? 'success' : jr.status === 'declined' ? 'danger' : 'outline'} className="capitalize">
+                                  {jr.status}
+                                </Badge>
+                              </div>
+                            </div>
+                            {jr.message && <p className="text-[11px] text-slate-300">{jr.message}</p>}
+                            {jr.status === 'pending' && (
+                              <div className="flex gap-2 pt-1">
+                                <Button variant="success" size="sm" onClick={() => handleRespondApplicant(jr.id, 'accepted')}>
+                                  Accept
+                                </Button>
+                                <Button variant="danger" size="sm" onClick={() => handleRespondApplicant(jr.id, 'declined')}>
+                                  Decline
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        )
       )}
 
       {/* New Post Modal */}
@@ -552,6 +734,40 @@ export const CommunityPage: React.FC = () => {
         onClose={() => setActiveClubId(null)}
         onChanged={loadData}
       />
+
+      {/* Apply / Request to Join Team Modal */}
+      <Modal
+        isOpen={Boolean(applyTeam)}
+        onClose={() => setApplyTeam(null)}
+        title={applyTeam ? `Request to Join — ${applyTeam.event_or_project_name}` : 'Request to Join'}
+        description={applyTeam ? `Team lead: ${applyTeam.creator_name} (${applyTeam.creator_email || 'campus member'})` : undefined}
+        footer={
+          <div className="flex justify-end gap-2 w-full">
+            <Button variant="outline" size="sm" onClick={() => setApplyTeam(null)}>Cancel</Button>
+            <Button variant="primary" size="sm" isLoading={applyingTeam} onClick={handleApplyToTeam}>Send Request</Button>
+          </div>
+        }
+      >
+        <form onSubmit={handleApplyToTeam} className="space-y-3">
+          <Input
+            label="Role You're Applying For"
+            required
+            value={applyRole}
+            onChange={(e) => setApplyRole(e.target.value)}
+            placeholder="e.g., Test Engineer, Backend, UI/UX"
+          />
+          <div>
+            <label className="block text-xs font-semibold text-slate-300 mb-1.5">Intro / Skills / Phone (Optional)</label>
+            <textarea
+              value={applyMsg}
+              onChange={(e) => setApplyMsg(e.target.value)}
+              rows={3}
+              placeholder="Share your experience, GitHub/skills, or phone/WhatsApp so the lead can reach you..."
+              className="w-full rounded-xl bg-white border border-slate-700 p-3 text-xs text-slate-100"
+            />
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };

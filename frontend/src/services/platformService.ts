@@ -35,6 +35,7 @@ import {
   StudyPlan,
   StudyPlanStats,
   StudyPlanTask,
+  TeamJoinRequestRecord,
   TeamRequestRecord,
 } from '../types/platform';
 
@@ -398,6 +399,29 @@ export const communityService = {
   },
   async updateTeamRequestStatus(id: number, status: 'open' | 'filled' | 'closed'): Promise<TeamRequestRecord> {
     const res = await apiClient.patch<ApiResponse<TeamRequestRecord>>(`/community/team-requests/${id}/status`, { status });
+    return res.data.data;
+  },
+  async deleteTeamRequest(id: number): Promise<void> {
+    await apiClient.delete(`/community/team-requests/${id}`);
+  },
+  async applyToTeam(
+    teamRequestId: number,
+    payload: { role_applied: string; message: string }
+  ): Promise<TeamJoinRequestRecord> {
+    const res = await apiClient.post<ApiResponse<TeamJoinRequestRecord>>(
+      `/community/team-requests/${teamRequestId}/apply`,
+      payload
+    );
+    return res.data.data;
+  },
+  async respondToJoinRequest(
+    joinId: number,
+    status: 'accepted' | 'declined'
+  ): Promise<TeamJoinRequestRecord> {
+    const res = await apiClient.patch<ApiResponse<TeamJoinRequestRecord>>(
+      `/community/team-join-requests/${joinId}/status`,
+      { status }
+    );
     return res.data.data;
   },
 };

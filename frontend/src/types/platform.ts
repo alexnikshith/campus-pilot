@@ -420,16 +420,32 @@ export interface CommunityPostRecord {
   updated_at: string;
 }
 
+export interface TeamJoinRequestRecord {
+  id: number;
+  team_request_id: number;
+  applicant_id: number;
+  applicant_name: string;
+  applicant_email: string;
+  role_applied: string;
+  message: string;
+  status: 'pending' | 'accepted' | 'declined' | string;
+  created_at: string;
+}
+
 export interface TeamRequestRecord {
   id: number;
   creator_id: number;
   creator_name: string;
+  creator_email?: string;
   campus_name: string;
   event_or_project_name: string;
   roles_needed: string[];
   description: string;
   status: string;
   is_creator: boolean;
+  join_requests_count?: number;
+  my_join_status?: string | null;
+  join_requests?: TeamJoinRequestRecord[];
   created_at: string;
   updated_at: string;
 }

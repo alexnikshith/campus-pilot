@@ -291,6 +291,43 @@ class TeamRequest(Base, TimestampMixin):
     )  # open, filled, closed
 
     creator: Mapped["User"] = relationship("User", back_populates="team_requests")
+    join_requests: Mapped[List["TeamJoinRequest"]] = relationship(
+        "TeamJoinRequest",
+        back_populates="team_request",
+        cascade="all, delete-orphan",
+    )
 
     def __repr__(self) -> str:
         return f"<TeamRequest id={self.id} event='{self.event_or_project_name}' status='{self.status}'>"
+
+
+class TeamJoinRequest(Base):
+    __tablename__ = "team_join_requests"
+    __table_args__ = (
+        UniqueConstraint("team_request_id", "applicant_id", name="uq_team_join_applicant"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True, autoincrement=True)
+    team_request_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("team_requests.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    applicant_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    role_applied: Mapped[str] = mapped_column(String(80), nullable=False)
+    message: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    status: Mapped[str] = mapped_column(String(30), default="pending", nullable=False)  # pending | accepted | declined
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    team_request: Mapped["TeamRequest"] = relationship("TeamRequest", back_populates="join_requests")
+    applicant: Mapped["User"] = relationship("User")
