@@ -1,5 +1,6 @@
 import logging
 import re
+import time
 from typing import Dict, List, Optional, Tuple
 
 import httpx
@@ -10,6 +11,10 @@ logger = logging.getLogger("placementpilot.ai_chat")
 
 MAX_NOTE_CONTEXT_CHARS = 18000
 MAX_HISTORY_MESSAGES = 12
+MODEL_CACHE_TTL_SECONDS = 3600  # 1 hour
+
+_gemini_models_cache: Tuple[float, List[str]] = (0.0, [])
+_groq_models_cache: Tuple[float, List[str]] = (0.0, [])
 
 
 def _word_tokens(text: str) -> List[str]:
@@ -63,9 +68,7 @@ def _local_fallback_reply(
     if diagnostics:
         return (
             "Live AI providers could not be reached for this request.\n\n"
-            f"Diagnostics: {' | '.join(diagnostics)}\n\n"
-            "Check your GEMINI_API_KEY and GROQ_API_KEY values in Vercel → Settings → Environment Variables "
-            "(make sure they are active, valid API keys with no extra spaces) and redeploy."
+            f"Diagnostics: {' | '.join(diagnostics)}"
         )
 
     return (
@@ -102,6 +105,109 @@ def _build_system_prompt(
     return base
 
 
+async def _discover_gemini_models(client: httpx.AsyncClient, api_key: str) -> List[str]:
+    global _gemini_models_cache
+    now = time.time()
+    cached_at, cached_models = _gemini_models_cache
+    if cached_models and (now - cached_at) < MODEL_CACHE_TTL_SECONDS:
+        return cached_models
+
+    discovered: List[str] = []
+    try:
+        resp = await client.get(
+            "https://generativelanguage.googleapis.com/v1beta/models",
+            headers={"x-goog-api-key": api_key},
+        )
+        if resp.status_code == 200:
+            raw_models = resp.json().get("models") or []
+            for m in raw_models:
+                methods = m.get("supportedGenerationMethods") or []
+                name = (m.get("name") or "").replace("models/", "").strip()
+                if not name or "generateContent" not in methods:
+                    continue
+                low = name.lower()
+                # Skip image, audio, tts, embedding, robotics, computer-use, or preview-only exotic models
+                if any(
+                    bad in low
+                    for bad in ("embed", "imagen", "veo", "aqa", "tts", "audio", "live", "whisper", "robotics", "computer-use", "image")
+                ):
+                    continue
+                discovered.append(name)
+    except Exception as exc:
+        logger.warning("Gemini model discovery failed: %s", type(exc).__name__)
+
+    if discovered:
+        def _rank(name: str) -> Tuple[int, str]:
+            low = name.lower()
+            if "flash" in low and "lite" not in low and "preview" not in low and "exp" not in low:
+                return (0, name)
+            if "flash" in low and "preview" not in low and "exp" not in low:
+                return (1, name)
+            if "flash" in low:
+                return (2, name)
+            if "pro" in low and "preview" not in low:
+                return (3, name)
+            return (4, name)
+
+        discovered.sort(key=_rank)
+        # Keep top 5 candidates
+        discovered = discovered[:5]
+        _gemini_models_cache = (now, discovered)
+        return discovered
+
+    return [settings.GEMINI_MODEL.strip() or "gemini-2.5-flash", "gemini-2.0-flash"]
+
+
+async def _discover_groq_models(client: httpx.AsyncClient, api_key: str) -> List[str]:
+    global _groq_models_cache
+    now = time.time()
+    cached_at, cached_models = _groq_models_cache
+    if cached_models and (now - cached_at) < MODEL_CACHE_TTL_SECONDS:
+        return cached_models
+
+    discovered: List[str] = []
+    try:
+        resp = await client.get(
+            "https://api.groq.com/openai/v1/models",
+            headers={"Authorization": f"Bearer {api_key}"},
+        )
+        if resp.status_code == 200:
+            raw_models = resp.json().get("data") or []
+            for m in raw_models:
+                model_id = (m.get("id") or "").strip()
+                if not model_id:
+                    continue
+                low = model_id.lower()
+                if any(
+                    bad in low
+                    for bad in ("whisper", "tts", "playai", "guard", "safeguard", "embed", "audio", "vision", "orpheus")
+                ):
+                    continue
+                discovered.append(model_id)
+    except Exception as exc:
+        logger.warning("Groq model discovery failed: %s", type(exc).__name__)
+
+    if discovered:
+        def _rank(mid: str) -> Tuple[int, str]:
+            low = mid.lower()
+            if "llama-3.3-70b" in low:
+                return (0, mid)
+            if "llama-3.1-8b" in low:
+                return (1, mid)
+            if "gpt-oss" in low or "qwen" in low:
+                return (2, mid)
+            if "llama" in low:
+                return (3, mid)
+            return (4, mid)
+
+        discovered.sort(key=_rank)
+        discovered = discovered[:5]
+        _groq_models_cache = (now, discovered)
+        return discovered
+
+    return [settings.GROQ_MODEL.strip() or "llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
+
+
 async def _call_gemini(
     system_prompt: str,
     history: List[Dict[str, str]],
@@ -110,11 +216,6 @@ async def _call_gemini(
     api_key = settings.effective_gemini_key
     if not api_key:
         return None, None
-
-    models_to_try = [settings.GEMINI_MODEL.strip() or "gemini-2.5-flash"]
-    for fallback_model in ("gemini-2.0-flash", "gemini-1.5-flash"):
-        if fallback_model not in models_to_try:
-            models_to_try.append(fallback_model)
 
     contents: List[Dict] = []
     for msg in history[-MAX_HISTORY_MESSAGES:]:
@@ -131,8 +232,9 @@ async def _call_gemini(
         },
     }
 
-    last_err = "no response"
-    async with httpx.AsyncClient(timeout=6.0) as client:
+    errors: List[str] = []
+    async with httpx.AsyncClient(timeout=8.0) as client:
+        models_to_try = await _discover_gemini_models(client, api_key)
         for model in models_to_try:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
             try:
@@ -149,22 +251,19 @@ async def _call_gemini(
                         text = "".join(p.get("text", "") for p in parts).strip()
                         if text:
                             return text, None
-                    last_err = f"{model}: empty reply"
+                    errors.append(f"{model}: empty")
                 else:
                     msg = ""
                     try:
-                        msg = (resp.json().get("error") or {}).get("message", "")[:90]
+                        msg = (resp.json().get("error") or {}).get("message", "")[:70]
                     except Exception:
                         pass
-                    last_err = f"{model}: HTTP {resp.status_code}" + (f" ({msg})" if msg else "")
-                    logger.warning("Gemini error: %s", last_err)
+                    errors.append(f"{model}: HTTP {resp.status_code}" + (f" ({msg})" if msg else ""))
                     if resp.status_code in (401, 403):
                         break
             except Exception as exc:
-                last_err = f"{model}: {type(exc).__name__}"
-                logger.warning("Gemini exception: %s", last_err)
-                break
-    return None, f"Gemini [{last_err}]"
+                errors.append(f"{model}: {type(exc).__name__}")
+    return None, f"Gemini [{'; '.join(errors[:2]) or 'no response'}]"
 
 
 async def _call_groq(
@@ -182,13 +281,9 @@ async def _call_groq(
         messages.append({"role": role, "content": msg["content"]})
     messages.append({"role": "user", "content": user_message})
 
-    models_to_try = [settings.GROQ_MODEL.strip() or "llama-3.3-70b-versatile"]
-    for fb in ("llama-3.1-8b-instant", "gemma2-9b-it"):
-        if fb not in models_to_try:
-            models_to_try.append(fb)
-
-    last_err = "no response"
-    async with httpx.AsyncClient(timeout=6.0) as client:
+    errors: List[str] = []
+    async with httpx.AsyncClient(timeout=8.0) as client:
+        models_to_try = await _discover_groq_models(client, api_key)
         for model in models_to_try:
             payload = {
                 "model": model,
@@ -209,22 +304,19 @@ async def _call_groq(
                         text = (choices[0].get("message", {}).get("content") or "").strip()
                         if text:
                             return text, None
-                    last_err = f"{model}: empty reply"
+                    errors.append(f"{model}: empty")
                 else:
                     msg = ""
                     try:
-                        msg = (resp.json().get("error") or {}).get("message", "")[:90]
+                        msg = (resp.json().get("error") or {}).get("message", "")[:70]
                     except Exception:
                         pass
-                    last_err = f"{model}: HTTP {resp.status_code}" + (f" ({msg})" if msg else "")
-                    logger.warning("Groq error: %s", last_err)
+                    errors.append(f"{model}: HTTP {resp.status_code}" + (f" ({msg})" if msg else ""))
                     if resp.status_code in (401, 403):
                         break
             except Exception as exc:
-                last_err = f"{model}: {type(exc).__name__}"
-                logger.warning("Groq exception: %s", last_err)
-                break
-    return None, f"Groq [{last_err}]"
+                errors.append(f"{model}: {type(exc).__name__}")
+    return None, f"Groq [{'; '.join(errors[:2]) or 'no response'}]"
 
 
 def get_ai_status() -> Dict[str, object]:
@@ -253,7 +345,7 @@ async def generate_chat_reply(
 ) -> Tuple[str, str]:
     """
     Returns (reply_text, provider_name) where provider_name is 'gemini' | 'groq' | 'local'.
-    Tries Gemini first, then Groq, then falls back cleanly to local note matching.
+    Dynamically discovers live active models from Gemini & Groq so retired models never break chat.
     """
     system_prompt = _build_system_prompt(note_title, note_subject, note_text)
     diagnostics: List[str] = []
