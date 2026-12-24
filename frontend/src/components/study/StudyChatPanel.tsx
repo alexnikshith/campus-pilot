@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Bot, Loader2, Send, Sparkles, Trash2, User } from 'lucide-react';
+import { Bot, Check, Copy, Loader2, Send, Sparkles, Trash2, User } from 'lucide-react';
 import { Badge, Button } from '../ui';
+import { ChatMarkdown } from './ChatMarkdown';
 import { useToast } from '../../context/ToastContext';
 import { studyAssistantService } from '../../services/platformService';
 import { StudyChatMessage, StudyChatStatus } from '../../types/platform';
@@ -36,7 +37,18 @@ export const StudyChatPanel: React.FC<StudyChatPanelProps> = ({
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [copiedMsgId, setCopiedMsgId] = useState<number | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+
+  const handleCopyMessage = async (msg: StudyChatMessage) => {
+    try {
+      await navigator.clipboard.writeText(msg.content);
+      setCopiedMsgId(msg.id);
+      setTimeout(() => setCopiedMsgId((prev) => (prev === msg.id ? null : prev)), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
   const loadChat = useCallback(async () => {
     setLoading(true);
@@ -101,7 +113,7 @@ export const StudyChatPanel: React.FC<StudyChatPanelProps> = ({
   const prompts = noteId ? NOTE_PROMPTS : GENERAL_PROMPTS;
 
   return (
-    <div className="flex flex-col h-[520px] rounded-xl border border-slate-800 bg-slate-950 overflow-hidden">
+    <div className="flex flex-col h-[600px] rounded-xl border border-slate-800 bg-slate-950 overflow-hidden shadow-sm">
       {/* Chat Header */}
       <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-white border-b border-slate-800 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
@@ -182,17 +194,39 @@ export const StudyChatPanel: React.FC<StudyChatPanelProps> = ({
                   </div>
                 )}
                 <div
-                  className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap ${
+                  className={`rounded-2xl px-4 py-3 text-xs leading-relaxed ${
                     isUser
-                      ? 'bg-brand-400 text-white rounded-tr-sm'
-                      : 'bg-white border border-slate-800 text-slate-100 rounded-tl-sm shadow-sm'
+                      ? 'max-w-[80%] bg-brand-400 text-white rounded-tr-sm whitespace-pre-wrap'
+                      : 'max-w-[90%] bg-white border border-slate-800 text-slate-100 rounded-tl-sm shadow-sm'
                   }`}
                 >
-                  {msg.content}
+                  {isUser ? msg.content : <ChatMarkdown content={msg.content} />}
                   {!isUser && (
-                    <div className="mt-1.5 pt-1 border-t border-slate-800/60 text-[10px] text-slate-400 flex items-center justify-between gap-3">
-                      <span className="capitalize">via {msg.provider}</span>
-                      <span>{new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                    <div className="mt-2 pt-1.5 border-t border-slate-800/70 text-[10px] text-slate-400 flex items-center justify-between gap-3">
+                      <span className="capitalize font-medium text-brand-400/80">
+                        via {msg.provider === 'groq' ? 'Groq AI' : msg.provider === 'gemini' ? 'Gemini AI' : msg.provider}
+                      </span>
+                      <div className="flex items-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => handleCopyMessage(msg)}
+                          className="inline-flex items-center gap-1 text-slate-400 hover:text-brand-400 transition-colors"
+                          title="Copy reply"
+                        >
+                          {copiedMsgId === msg.id ? (
+                            <>
+                              <Check className="w-3 h-3 text-emerald-500" />
+                              <span className="text-emerald-600">Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3 h-3" />
+                              <span>Copy</span>
+                            </>
+                          )}
+                        </button>
+                        <span>{new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                      </div>
                     </div>
                   )}
                 </div>
