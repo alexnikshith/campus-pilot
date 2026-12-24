@@ -29,9 +29,9 @@ function normalizeAuthUser(payload: any): AuthUser {
 }
 
 function getValidStoredToken(): string | null {
-  const raw = localStorage.getItem(TOKEN_STORAGE_KEY);
+  const raw = sessionStorage.getItem(TOKEN_STORAGE_KEY);
   if (!raw || raw === 'undefined' || raw === 'null') {
-    if (raw) localStorage.removeItem(TOKEN_STORAGE_KEY);
+    if (raw) sessionStorage.removeItem(TOKEN_STORAGE_KEY);
     return null;
   }
   return raw;
@@ -42,7 +42,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<AuthUser | null>(() => {
     try {
-      const savedUser = localStorage.getItem(USER_STORAGE_KEY);
+      const savedUser = sessionStorage.getItem(USER_STORAGE_KEY);
       if (!savedUser || savedUser === 'undefined') return null;
       return normalizeAuthUser(JSON.parse(savedUser));
     } catch {
@@ -69,12 +69,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (response.data && response.data.data) {
         const normalized = normalizeAuthUser(response.data.data);
         setUser(normalized);
-        localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(normalized));
+        sessionStorage.setItem(USER_STORAGE_KEY, JSON.stringify(normalized));
       }
     } catch {
-      // In case token is invalid, clear credentials
-      localStorage.removeItem(TOKEN_STORAGE_KEY);
-      localStorage.removeItem(USER_STORAGE_KEY);
+      // In case token is invalid, clear credentials for this tab only
+      sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+      sessionStorage.removeItem(USER_STORAGE_KEY);
       setToken(null);
       setUser(null);
     } finally {
@@ -108,7 +108,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [refreshProfile]);
 
   const hydrateSessionFromToken = async (accessToken: string) => {
-    localStorage.setItem(TOKEN_STORAGE_KEY, accessToken);
+    // Store session in tab-isolated sessionStorage so multiple tabs never overwrite each other
+    sessionStorage.setItem(TOKEN_STORAGE_KEY, accessToken);
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    localStorage.removeItem(USER_STORAGE_KEY);
     setToken(accessToken);
 
     const meResponse = await apiClient.get<ApiResponse<any>>('/auth/me', {
@@ -116,7 +119,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
 
     const userData = normalizeAuthUser(meResponse.data.data);
-    localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userData));
+    sessionStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userData));
     setUser(userData);
   };
 
@@ -166,6 +169,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // Stateless logout; ignore network failure on teardown
       });
     } finally {
+      sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+      sessionStorage.removeItem(USER_STORAGE_KEY);
       localStorage.removeItem(TOKEN_STORAGE_KEY);
       localStorage.removeItem(USER_STORAGE_KEY);
       setToken(null);
@@ -177,7 +182,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser((prev) => {
       if (!prev) return null;
       const updated = { ...prev, ...updates };
-      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(updated));
+      sessionStorage.setItem(USER_STORAGE_KEY, JSON.stringify(updated));
       return updated;
     });
   };

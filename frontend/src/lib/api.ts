@@ -14,10 +14,10 @@ export const apiClient: AxiosInstance = axios.create({
   timeout: 15000,
 });
 
-// Request Interceptor: Attach Bearer token from localStorage
+// Request Interceptor: Attach Bearer token from tab-isolated sessionStorage
 apiClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
-    const token = localStorage.getItem(TOKEN_STORAGE_KEY);
+    const token = sessionStorage.getItem(TOKEN_STORAGE_KEY);
     if (token && token !== 'undefined' && token !== 'null' && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -34,9 +34,9 @@ apiClient.interceptors.response.use(
   },
   (error: AxiosError<ApiErrorEnvelope>) => {
     if (error.response?.status === 401) {
-      // Token is invalid or expired
-      localStorage.removeItem(TOKEN_STORAGE_KEY);
-      localStorage.removeItem(USER_STORAGE_KEY);
+      // Token is invalid or expired for this tab only
+      sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+      sessionStorage.removeItem(USER_STORAGE_KEY);
       // Dispatch custom event so AuthContext or navigation can react
       window.dispatchEvent(new CustomEvent('auth:unauthorized'));
     }
