@@ -426,15 +426,17 @@ export const MockInterviewsPage: React.FC = () => {
             >
               Exit
             </Button>
-            <Button
-              variant="success"
-              size="sm"
-              isLoading={analyzing}
-              leftIcon={<Square className="w-3.5 h-3.5" />}
-              onClick={handleFinishAndAnalyze}
-            >
-              End &amp; Analyze
-            </Button>
+            {!isComplete && (
+              <Button
+                variant="success"
+                size="sm"
+                isLoading={analyzing}
+                leftIcon={<Square className="w-3.5 h-3.5" />}
+                onClick={handleFinishAndAnalyze}
+              >
+                End &amp; Analyze
+              </Button>
+            )}
           </div>
         )}
       </div>

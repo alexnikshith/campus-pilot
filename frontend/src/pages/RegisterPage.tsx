@@ -122,7 +122,7 @@ export const RegisterPage: React.FC = () => {
               <Input
                 label="College Email"
                 type="email"
-                placeholder="nikshith@apex.edu"
+                placeholder="student@campus.edu"
                 value={formData.email}
                 onChange={(e) => {
                   setFormData({ ...formData, email: e.target.value });

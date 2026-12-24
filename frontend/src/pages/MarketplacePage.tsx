@@ -165,7 +165,9 @@ export const MarketplacePage: React.FC = () => {
           </div>
           <p className="text-sm text-slate-400">
             Buy and sell textbooks, calculators, furniture, and tutoring services within{' '}
-            <span className="font-semibold text-brand-400">{user?.campus_name || 'your campus'}</span>.
+            <span className="font-semibold text-brand-400 capitalize">
+              {(user?.campus_name || 'your campus').replace(/\s+,/g, ',').replace(/\s{2,}/g, ' ').trim()}
+            </span>.
           </p>
         </div>
 

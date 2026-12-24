@@ -83,7 +83,7 @@ export const LoginPage: React.FC = () => {
               <Input
                 label="College Email"
                 type="email"
-                placeholder="student@apex.edu"
+                placeholder="student@campus.edu"
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
