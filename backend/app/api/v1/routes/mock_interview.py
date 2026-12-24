@@ -27,6 +27,8 @@ class LiveInterviewTurnRequest(BaseModel):
     total_questions: int = Field(default=5, ge=2, le=10)
     question_number: int = Field(default=1, ge=1, le=11)
     messages: List[Dict[str, str]] = Field(default_factory=list)
+    company_style: str = Field(default="general", max_length=40)
+    use_resume: bool = Field(default=True)
 
 
 class LiveInterviewFinishRequest(BaseModel):
@@ -35,6 +37,8 @@ class LiveInterviewFinishRequest(BaseModel):
     difficulty: str = Field(default="Medium", pattern="^(Easy|Medium|Hard)$")
     messages: List[Dict[str, str]] = Field(min_length=1)
     delivery_metrics: Optional[Dict[str, Any]] = None
+    company_style: str = Field(default="general", max_length=40)
+    resume_filename: Optional[str] = None
 
 router = APIRouter(prefix="/interviews", tags=["Mock Interview Simulator"])
 
@@ -69,6 +73,7 @@ def get_interview_history(
 @router.post("/live/turn", response_model=ResponseEnvelope[dict])
 async def live_interview_turn(
     payload: LiveInterviewTurnRequest,
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
     data = await run_live_interview_turn(
@@ -79,6 +84,9 @@ async def live_interview_turn(
         total_questions=payload.total_questions,
         question_number=payload.question_number,
         messages=payload.messages,
+        db=db,
+        company_style=payload.company_style,
+        use_resume=payload.use_resume,
     )
     return ResponseEnvelope(success=True, data=data, message="Interviewer turn generated")
 
@@ -97,6 +105,8 @@ async def finish_live_interview(
         difficulty=payload.difficulty,
         messages=payload.messages,
         delivery_metrics=payload.delivery_metrics,
+        company_style=payload.company_style,
+        resume_filename=payload.resume_filename,
     )
     return ResponseEnvelope(
         success=True,

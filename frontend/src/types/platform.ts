@@ -182,6 +182,9 @@ export interface MockInterviewRecord {
     hire_verdict?: string;
     difficulty?: string;
     provider?: string;
+    company_style?: string;
+    company_label?: string;
+    resume_used?: string | null;
     question_reviews?: QuestionReviewItem[];
     delivery_metrics?: Partial<InterviewDeliveryMetrics>;
     communication_tips?: string[];

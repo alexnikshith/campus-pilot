@@ -10,6 +10,7 @@ import {
   ChevronUp,
   Clock,
   Download,
+  FileText,
   Loader2,
   Mic,
   MicOff,
@@ -62,6 +63,15 @@ const CATEGORIES = [
   'HR / Behavioral',
 ];
 
+const COMPANY_PRESETS = [
+  { id: 'general', label: 'Standard Loop', hint: 'Balanced technical & communication round' },
+  { id: 'google', label: 'Google Style', hint: 'Optimal complexity, edge cases & scalability' },
+  { id: 'amazon', label: 'Amazon LP Style', hint: 'Technical depth + STAR Leadership Principles' },
+  { id: 'microsoft', label: 'Microsoft Style', hint: 'Practical design, OOP & debugging mindset' },
+  { id: 'tcs_infosys', label: 'TCS / Infosys', hint: 'Campus CS fundamentals, projects & HR fit' },
+  { id: 'startup', label: 'Startup Full-Stack', hint: 'Pragmatic API/DB trade-offs & ownership' },
+];
+
 const formatSeconds = (sec: number) => {
   const s = Math.max(0, Math.floor(sec));
   const m = Math.floor(s / 60);
@@ -80,6 +90,9 @@ export const MockInterviewsPage: React.FC = () => {
   const [secondsPerQuestion, setSecondsPerQuestion] = useState(120);
   const [aiVoiceEnabled, setAiVoiceEnabled] = useState(true);
   const [recordCameraOnStart, setRecordCameraOnStart] = useState(false);
+  const [companyStyle, setCompanyStyle] = useState('general');
+  const [useResume, setUseResume] = useState(true);
+  const [activeResumeUsed, setActiveResumeUsed] = useState<string | null>(null);
 
   // Live session state
   const [sessionActive, setSessionActive] = useState(false);
@@ -185,6 +198,7 @@ export const MockInterviewsPage: React.FC = () => {
     setIsComplete(false);
     setTurnElapsedSec(0);
     setTurnUsedVoice(false);
+    setActiveResumeUsed(null);
     setSessionStats({
       durationSec: 0,
       words: 0,
@@ -209,9 +223,12 @@ export const MockInterviewsPage: React.FC = () => {
         total_questions: totalQuestions,
         question_number: 1,
         messages: [],
+        company_style: companyStyle,
+        use_resume: useResume,
       });
       setMessages([{ role: 'assistant', content: res.reply }]);
       setProvider(res.provider);
+      setActiveResumeUsed(res.resume_used || null);
       if (aiVoiceEnabled) {
         tts.speak(res.reply);
       }
@@ -267,6 +284,7 @@ export const MockInterviewsPage: React.FC = () => {
     setAnswer('');
     setTurnElapsedSec(0);
     setTurnUsedVoice(false);
+    setActiveResumeUsed(null);
     setThinking(true);
 
     try {
@@ -277,11 +295,14 @@ export const MockInterviewsPage: React.FC = () => {
         total_questions: totalQuestions,
         question_number: nextQ,
         messages: updatedMessages,
+        company_style: companyStyle,
+        use_resume: useResume,
       });
       setMessages([...updatedMessages, { role: 'assistant', content: res.reply }]);
       setQuestionNumber(res.question_number);
       setIsComplete(res.is_complete);
       setProvider(res.provider);
+      if (res.resume_used) setActiveResumeUsed(res.resume_used);
       if (aiVoiceEnabled) {
         tts.speak(res.reply);
       }
@@ -326,6 +347,8 @@ export const MockInterviewsPage: React.FC = () => {
         difficulty,
         messages,
         delivery_metrics: deliveryPayload,
+        company_style: companyStyle,
+        resume_filename: activeResumeUsed,
       });
       setLatestResult(evaluated);
       setExpandedReviewIdx(0);
@@ -567,11 +590,19 @@ export const MockInterviewsPage: React.FC = () => {
             {/* Room Header */}
             <div className="px-4 py-3 bg-white border-b border-slate-800 space-y-2 shrink-0">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
+                <div className="flex items-center gap-2 min-w-0 flex-wrap">
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
                   <span className="text-xs font-bold text-slate-100 truncate">{role}</span>
-                  <Badge variant="brand">{category}</Badge>
+                  <Badge variant="brand">
+                    {COMPANY_PRESETS.find((p) => p.id === companyStyle)?.label || 'Standard Loop'}
+                  </Badge>
                   <Badge variant="outline">{difficulty}</Badge>
+                  {activeResumeUsed && (
+                    <Badge variant="default">
+                      <FileText className="w-3 h-3 mr-1 inline" />
+                      {activeResumeUsed}
+                    </Badge>
+                  )}
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   {provider && (
@@ -794,8 +825,45 @@ export const MockInterviewsPage: React.FC = () => {
               </div>
             </div>
 
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold text-slate-300">Company-Style Round Preset</label>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                {COMPANY_PRESETS.map((preset) => {
+                  const selected = companyStyle === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => setCompanyStyle(preset.id)}
+                      title={preset.hint}
+                      className={`px-3 py-2 rounded-xl text-left border transition-colors ${
+                        selected
+                          ? 'bg-brand-400 text-white border-brand-400 shadow-sm'
+                          : 'bg-slate-950 text-slate-200 border-slate-800 hover:border-brand-300'
+                      }`}
+                    >
+                      <span className="block text-[11px] font-bold truncate">{preset.label}</span>
+                      <span className={`block text-[9.5px] truncate mt-0.5 ${selected ? 'text-white/85' : 'text-slate-400'}`}>
+                        {preset.hint}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-slate-800">
               <div className="flex flex-wrap items-center gap-4 text-xs">
+                <label className="inline-flex items-center gap-2 cursor-pointer text-slate-200 font-medium">
+                  <input
+                    type="checkbox"
+                    checked={useResume}
+                    onChange={(e) => setUseResume(e.target.checked)}
+                    className="accent-brand-400 w-4 h-4 rounded"
+                  />
+                  <FileText className="w-3.5 h-3.5 text-brand-400" />
+                  Personalize with My Resume
+                </label>
                 <label className="inline-flex items-center gap-2 cursor-pointer text-slate-200 font-medium">
                   <input
                     type="checkbox"
@@ -804,7 +872,7 @@ export const MockInterviewsPage: React.FC = () => {
                     className="accent-brand-400 w-4 h-4 rounded"
                   />
                   <Volume2 className="w-3.5 h-3.5 text-brand-400" />
-                  AI Interviewer Speaks Out Loud
+                  AI Speaks Out Loud
                 </label>
                 <label className="inline-flex items-center gap-2 cursor-pointer text-slate-200 font-medium">
                   <input
@@ -814,7 +882,7 @@ export const MockInterviewsPage: React.FC = () => {
                     className="accent-brand-400 w-4 h-4 rounded"
                   />
                   <Camera className="w-3.5 h-3.5 text-brand-400" />
-                  Enable Webcam &amp; Local Video Recording
+                  Webcam &amp; Local Video Recording
                 </label>
               </div>
 
@@ -837,7 +905,11 @@ export const MockInterviewsPage: React.FC = () => {
                   <h3 className="text-lg font-bold text-slate-100">Interview Analysis Scorecard</h3>
                   {verdictBadge(latestResult.feedback_json?.hire_verdict || latestResult.evaluation_rubric?.hire_verdict)}
                 </div>
-                <p className="text-xs text-slate-400 mt-1">{latestResult.role} • {latestResult.category}</p>
+                <p className="text-xs text-slate-400 mt-1">
+                  {latestResult.role} • {latestResult.category}
+                  {latestResult.evaluation_rubric?.company_label ? ` • ${latestResult.evaluation_rubric.company_label}` : ''}
+                  {latestResult.evaluation_rubric?.resume_used ? ` • Resume: ${latestResult.evaluation_rubric.resume_used}` : ''}
+                </p>
               </div>
               <div className="text-right">
                 <span className="text-3xl font-black text-brand-400">{latestResult.overall_score}</span>

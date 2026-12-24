@@ -6,8 +6,63 @@ from typing import Any, Dict, List, Optional, Tuple
 from sqlalchemy.orm import Session
 
 from app.models.mock_interview import MockInterview
+from app.models.resume import Resume
 from app.models.user import User
 from app.services.ai_chat_service import _call_gemini, _call_groq
+
+
+COMPANY_PRESETS: Dict[str, Dict[str, str]] = {
+    "general": {
+        "label": "Standard Loop",
+        "rubric": "Evaluate balanced technical accuracy, communication clarity, and practical engineering depth.",
+    },
+    "google": {
+        "label": "Google Style",
+        "rubric": "Emphasize optimal time/space complexity, edge cases, clean algorithms, dry-run thinking, and scalability like a Google L3/L4 interviewer.",
+    },
+    "amazon": {
+        "label": "Amazon LP Style",
+        "rubric": "Blend technical depth with Amazon Leadership Principles (Ownership, Customer Obsession, Dive Deep, Bias for Action, Deliver Results). Ask STAR-method follow-ups (Situation, Task, Action, Result).",
+    },
+    "microsoft": {
+        "label": "Microsoft Style",
+        "rubric": "Focus on practical problem solving, clean OOP/system fundamentals, debugging mindset, edge cases, and collaborative communication.",
+    },
+    "tcs_infosys": {
+        "label": "TCS / Infosys Campus",
+        "rubric": "Conduct a realistic campus placement interview covering core CS fundamentals (DBMS, OS, OOP, CN), basic coding logic, resume project walkthrough, and clear HR fit.",
+    },
+    "startup": {
+        "label": "Startup Full-Stack",
+        "rubric": "Focus on pragmatic end-to-end engineering, API/database trade-offs, shipping speed, production debugging, and product ownership.",
+    },
+}
+
+
+def _load_latest_resume_context(db: Optional[Session], user: User) -> Tuple[Optional[str], str]:
+    if not db:
+        return None, ""
+    try:
+        latest = (
+            db.query(Resume)
+            .filter(Resume.user_id == user.id)
+            .order_by(Resume.updated_at.desc(), Resume.id.desc())
+            .first()
+        )
+        if not latest:
+            return None, ""
+        skills = ", ".join(str(s) for s in (latest.extracted_skills or [])[:20])
+        excerpt = (latest.extracted_text or "").strip()[:1400]
+        if not skills and not excerpt:
+            return None, ""
+        parts = [f"Candidate Resume ({latest.original_filename}):"]
+        if skills:
+            parts.append(f"- Detected Skills: {skills}")
+        if excerpt:
+            parts.append(f"- Resume Excerpt:\n{excerpt}")
+        return latest.original_filename, "\n".join(parts)
+    except Exception:
+        return None, ""
 
 
 def _extract_json_block(text: str) -> Optional[Dict[str, Any]]:
@@ -78,10 +133,18 @@ async def run_live_interview_turn(
     total_questions: int,
     question_number: int,
     messages: List[Dict[str, str]],
+    db: Optional[Session] = None,
+    company_style: str = "general",
+    use_resume: bool = True,
 ) -> Dict[str, Any]:
     first_name = (user.full_name or "Candidate").split(" ")[0]
     is_start = len(messages) == 0
     is_final_reply = question_number > total_questions
+
+    preset = COMPANY_PRESETS.get(company_style, COMPANY_PRESETS["general"])
+    resume_filename, resume_context = (
+        _load_latest_resume_context(db, user) if use_resume else (None, "")
+    )
 
     if is_final_reply:
         return {
@@ -92,11 +155,21 @@ async def run_live_interview_turn(
             "question_number": total_questions,
             "is_complete": True,
             "provider": "system",
+            "company_style": company_style,
+            "resume_used": resume_filename,
         }
+
+    resume_block = (
+        f"\n\n{resume_context}\n"
+        "- Personalize at least 1–2 questions directly around projects, skills, or internships from the candidate's resume above!"
+        if resume_context
+        else ""
+    )
 
     system_prompt = (
         f"You are an experienced, friendly, realistic technical interviewer conducting a LIVE {difficulty} "
-        f"{category} interview for a **{role}** position with candidate **{first_name}**.\n\n"
+        f"{category} interview ({preset['label']}) for a **{role}** position with candidate **{first_name}**.\n"
+        f"Interview Style Guidance: {preset['rubric']}\n\n"
         f"Rules:\n"
         f"- Speak naturally like a real interviewer (NOT a robot, NO rubrics or scores during the interview).\n"
         f"- Keep each turn concise (3–6 lines max).\n"
@@ -104,6 +177,7 @@ async def run_live_interview_turn(
         f"- If this is Question 1, greet {first_name} briefly and ask Question 1.\n"
         f"- If this is after a candidate answer, briefly react to something specific they said (1 short sentence of praise or constructive nudge), then ask Question {question_number} of {total_questions} (can be a natural follow-up or a new relevant topic).\n"
         f"- Never give away the full solution during the interview."
+        f"{resume_block}"
     )
 
     if is_start:
@@ -118,7 +192,7 @@ async def run_live_interview_turn(
         bank = _FALLBACK_QUESTIONS.get(category, _FALLBACK_QUESTIONS["Mixed Full Loop"])
         q = bank[(question_number - 1) % len(bank)]
         if is_start:
-            reply = f"Hi {first_name}, welcome to your live **{role}** {category} interview! Let's jump right in.\n\n**Question {question_number} of {total_questions}:** {q}"
+            reply = f"Hi {first_name}, welcome to your live **{role}** {category} interview ({preset['label']})! Let's jump right in.\n\n**Question {question_number} of {total_questions}:** {q}"
         else:
             reply = f"Got it, thanks for sharing your reasoning.\n\n**Question {question_number} of {total_questions}:** {q}"
 
@@ -127,6 +201,8 @@ async def run_live_interview_turn(
         "question_number": question_number,
         "is_complete": False,
         "provider": provider,
+        "company_style": company_style,
+        "resume_used": resume_filename,
     }
 
 
@@ -138,7 +214,10 @@ async def analyze_and_save_live_interview(
     difficulty: str,
     messages: List[Dict[str, str]],
     delivery_metrics: Optional[Dict[str, Any]] = None,
+    company_style: str = "general",
+    resume_filename: Optional[str] = None,
 ) -> MockInterview:
+    preset = COMPANY_PRESETS.get(company_style, COMPANY_PRESETS["general"])
     candidate_turns = [m["content"] for m in messages if m.get("role") == "user"]
     transcript_lines = [
         f"{'Interviewer' if m.get('role') == 'assistant' else 'Candidate'}: {m.get('content', '')}"
@@ -187,6 +266,8 @@ async def analyze_and_save_live_interview(
 
     prompt = (
         f"Role: {role}\nInterview Type: {category}\nDifficulty: {difficulty}\n"
+        f"Company Style Bar: {preset['label']} — {preset['rubric']}\n"
+        f"{f'Resume Used: {resume_filename}' + chr(10) if resume_filename else ''}"
         f"{delivery_context}\n"
         f"TRANSCRIPT:\n{transcript}"
     )
@@ -254,6 +335,9 @@ async def analyze_and_save_live_interview(
             "hire_verdict": verdict,
             "difficulty": difficulty,
             "provider": provider,
+            "company_style": company_style,
+            "company_label": preset["label"],
+            "resume_used": resume_filename,
             "question_reviews": reviews,
             "delivery_metrics": delivery_metrics or {},
             "communication_tips": comm_tips,

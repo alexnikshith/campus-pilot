@@ -162,7 +162,16 @@ export const interviewService = {
     total_questions: number;
     question_number: number;
     messages: { role: 'user' | 'assistant'; content: string }[];
-  }): Promise<{ reply: string; question_number: number; is_complete: boolean; provider: string }> {
+    company_style?: string;
+    use_resume?: boolean;
+  }): Promise<{
+    reply: string;
+    question_number: number;
+    is_complete: boolean;
+    provider: string;
+    company_style?: string;
+    resume_used?: string | null;
+  }> {
     const res = await apiClient.post<ApiResponse<any>>('/interviews/live/turn', payload, { timeout: 30000 });
     return res.data.data;
   },
@@ -180,6 +189,8 @@ export const interviewService = {
       voice_turns: number;
       total_turns: number;
     };
+    company_style?: string;
+    resume_filename?: string | null;
   }): Promise<MockInterviewRecord> {
     const res = await apiClient.post<ApiResponse<MockInterviewRecord>>('/interviews/live/finish', payload, { timeout: 35000 });
     return res.data.data;
