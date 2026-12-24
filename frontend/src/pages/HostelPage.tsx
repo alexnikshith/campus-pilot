@@ -47,8 +47,8 @@ export const HostelPage: React.FC = () => {
 
   const handleCreate = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!title.trim() || !room.trim() || !description.trim()) {
-      toastError('Please fill in title, room/location, and description.');
+    if (title.trim().length < 2 || !room.trim() || description.trim().length < 2) {
+      toastError('Please fill in title (2+ chars), room/location, and description (2+ chars).');
       return;
     }
     setSaving(true);
@@ -68,8 +68,8 @@ export const HostelPage: React.FC = () => {
       setDescription('');
       toastSuccess('Maintenance ticket submitted!');
       loadData();
-    } catch {
-      toastError('Failed to submit maintenance ticket.');
+    } catch (err: any) {
+      toastError(err?.message || 'Failed to submit maintenance ticket.');
     } finally {
       setSaving(false);
     }
@@ -80,8 +80,8 @@ export const HostelPage: React.FC = () => {
       await facilityService.updateTicketStatus(ticketId, { status });
       toastSuccess(`Ticket marked ${status}`);
       loadData();
-    } catch {
-      toastError('Failed to update ticket.');
+    } catch (err: any) {
+      toastError(err?.message || 'Failed to update ticket.');
     }
   };
 

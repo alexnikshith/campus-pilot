@@ -7,6 +7,7 @@ from app.core.campus import campuses_match
 from app.core.exceptions import EntityNotFoundException, ForbiddenException
 from app.models.facility import FacilityTicket
 from app.models.user import User
+from app.services.notification_service import create_notification
 from app.schemas.facility import (
     FacilityTicketCreate,
     FacilityTicketResponse,
@@ -109,6 +110,16 @@ class FacilityService:
         if payload.status == "resolved":
             t.resolved_at = datetime.now(timezone.utc)
         db.commit()
+        create_notification(
+            db,
+            recipient_id=t.reporter_id,
+            actor_id=user.id,
+            actor_name=user.full_name,
+            notif_type="ticket_update",
+            title=f"Ticket #{t.id}: {payload.status.replace('_', ' ').title()}",
+            message=f"{t.title} status was updated by {user.full_name}.",
+            link="/hostel",
+        )
         return self.get_ticket(db, user, ticket_id)
 
     def get_stats(self, db: Session, user: User) -> FacilityTicketStats:

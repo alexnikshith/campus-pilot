@@ -5,11 +5,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class FacilityTicketCreate(BaseModel):
     facility_area: str = Field(default="hostel", pattern="^(hostel|academic_block|lab|cafeteria|sports)$")
-    block_or_building: str = Field(min_length=2, max_length=100)
-    room_or_location: str = Field(min_length=2, max_length=100)
+    block_or_building: str = Field(min_length=1, max_length=100)
+    room_or_location: str = Field(min_length=1, max_length=100)
     issue_category: str = Field(pattern="^(water|electricity|internet_wifi|carpentry|cleanliness)$")
-    title: str = Field(min_length=4, max_length=180)
-    description: str = Field(min_length=10, max_length=3000)
+    title: str = Field(min_length=2, max_length=180)
+    description: str = Field(min_length=2, max_length=3000)
     urgency: str = Field(default="medium", pattern="^(low|medium|high|emergency)$")
 
 
