@@ -80,7 +80,19 @@ class Settings(BaseSettings):
     # AI Configuration
     AI_PROVIDER: str = "mock"  # gemini, openai, anthropic, mock
     AI_API_KEY: str = ""
-    AI_MODEL: str = "gemini-1.5-flash"
+    AI_MODEL: str = "gemini-2.5-flash"
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GROQ_API_KEY: str = ""
+    GROQ_MODEL: str = "llama-3.3-70b-versatile"
+
+    @property
+    def effective_gemini_key(self) -> str:
+        if self.GEMINI_API_KEY.strip():
+            return self.GEMINI_API_KEY.strip()
+        if self.AI_PROVIDER.strip().lower() == "gemini" and self.AI_API_KEY.strip():
+            return self.AI_API_KEY.strip()
+        return ""
 
     model_config = SettingsConfigDict(
         env_file=".env",

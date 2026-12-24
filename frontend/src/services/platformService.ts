@@ -25,6 +25,9 @@ import {
   NoteSummaryRecord,
   OpportunityRecord,
   ResumeRecord,
+  StudyChatMessage,
+  StudyChatSendResult,
+  StudyChatStatus,
   StudyPlan,
   StudyPlanStats,
   StudyPlanTask,
@@ -205,6 +208,26 @@ export const studyAssistantService = {
   },
   async remove(noteId: number): Promise<void> {
     await apiClient.delete(`/study-assistant/notes/${noteId}`);
+  },
+  async getChatStatus(): Promise<StudyChatStatus> {
+    const res = await apiClient.get<ApiResponse<StudyChatStatus>>('/study-assistant/chat/status');
+    return res.data.data;
+  },
+  async getChatHistory(noteId?: number | null): Promise<StudyChatMessage[]> {
+    const params = noteId ? { note_id: noteId } : undefined;
+    const res = await apiClient.get<ApiResponse<StudyChatMessage[]>>('/study-assistant/chat/history', { params });
+    return res.data.data;
+  },
+  async sendChatMessage(message: string, noteId?: number | null): Promise<StudyChatSendResult> {
+    const res = await apiClient.post<ApiResponse<StudyChatSendResult>>('/study-assistant/chat', {
+      message,
+      note_id: noteId ?? null,
+    });
+    return res.data.data;
+  },
+  async clearChatHistory(noteId?: number | null): Promise<void> {
+    const params = noteId ? { note_id: noteId } : undefined;
+    await apiClient.delete('/study-assistant/chat/history', { params });
   },
 };
 

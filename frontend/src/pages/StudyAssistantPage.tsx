@@ -6,17 +6,16 @@ import {
   Layers,
   MessageSquare,
   Plus,
-  Send,
   Sparkles,
   Trash2,
 } from 'lucide-react';
 import { Badge, Button, Card, CardContent, Input, Modal, Skeleton } from '../components/ui';
+import { StudyChatPanel } from '../components/study/StudyChatPanel';
 import { useToast } from '../context/ToastContext';
 import { studyAssistantService } from '../services/platformService';
 import {
   LectureNoteDetail,
   LectureNoteSummaryItem,
-  NoteAskResult,
 } from '../types/platform';
 
 export const StudyAssistantPage: React.FC = () => {
@@ -39,9 +38,8 @@ export const StudyAssistantPage: React.FC = () => {
   const [flippedIds, setFlippedIds] = useState<Set<number>>(new Set());
   // MCQ answer state
   const [mcqChoices, setMcqChoices] = useState<Record<number, string>>({});
-  // Q&A state
-  const [question, setQuestion] = useState('');
-  const [qaResult, setQaResult] = useState<NoteAskResult | null>(null);
+  // Toggle general study chat even with notes present
+  const [generalChatMode, setGeneralChatMode] = useState(false);
 
   const loadNotes = useCallback(async () => {
     setLoading(true);
@@ -67,7 +65,7 @@ export const StudyAssistantPage: React.FC = () => {
     try {
       const detail = await studyAssistantService.getNote(id);
       setSelected(detail);
-      setQaResult(null);
+      setGeneralChatMode(false);
       setMcqChoices({});
     } catch {
       toastError('Could not load note details.');
@@ -173,20 +171,6 @@ export const StudyAssistantPage: React.FC = () => {
     }
   };
 
-  const handleAsk = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selected || !question.trim()) return;
-    setBusy(true);
-    try {
-      const res = await studyAssistantService.ask(selected.id, question.trim());
-      setQaResult(res);
-    } catch {
-      toastError('Could not answer question.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const handleDeleteNote = async (id: number) => {
     try {
       await studyAssistantService.remove(id);
@@ -214,9 +198,19 @@ export const StudyAssistantPage: React.FC = () => {
             Turn lecture PDFs and notes into summaries, spaced flashcards, practice MCQs, and grounded Q&A.
           </p>
         </div>
-        <Button variant="primary" size="sm" leftIcon={<Plus className="w-4 h-4" />} onClick={() => setShowAdd(true)}>
-          Add Lecture Note
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant={generalChatMode ? 'primary' : 'outline'}
+            size="sm"
+            leftIcon={<MessageSquare className="w-4 h-4" />}
+            onClick={() => setGeneralChatMode((prev) => !prev)}
+          >
+            Live AI Chat
+          </Button>
+          <Button variant="primary" size="sm" leftIcon={<Plus className="w-4 h-4" />} onClick={() => setShowAdd(true)}>
+            Add Lecture Note
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
@@ -268,12 +262,8 @@ export const StudyAssistantPage: React.FC = () => {
 
         {/* Workspace Panel */}
         <div className="xl:col-span-8">
-          {!selected ? (
-            <Card>
-              <CardContent className="p-12 text-center text-sm text-slate-400">
-                Select or add a lecture note to generate study aids.
-              </CardContent>
-            </Card>
+          {generalChatMode || !selected ? (
+            <StudyChatPanel noteId={null} />
           ) : (
             <Card>
               <CardContent className="p-5 space-y-5">
@@ -287,7 +277,7 @@ export const StudyAssistantPage: React.FC = () => {
                       { id: 'summary', label: 'Summaries', icon: BookOpen },
                       { id: 'flashcards', label: 'Flashcards', icon: Layers },
                       { id: 'mcqs', label: 'MCQs', icon: HelpCircle },
-                      { id: 'qa', label: 'Ask Note', icon: MessageSquare },
+                      { id: 'qa', label: 'AI Chat', icon: MessageSquare },
                     ].map((t) => (
                       <button
                         key={t.id}
@@ -417,36 +407,11 @@ export const StudyAssistantPage: React.FC = () => {
                 )}
 
                 {activeTab === 'qa' && (
-                  <div className="space-y-4">
-                    <form onSubmit={handleAsk} className="flex gap-2">
-                      <input
-                        value={question}
-                        onChange={(e) => setQuestion(e.target.value)}
-                        placeholder="Ask a question grounded in your lecture note..."
-                        className="flex-1 rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-brand-500"
-                      />
-                      <Button type="submit" variant="primary" size="sm" isLoading={busy} leftIcon={<Send className="w-3.5 h-3.5" />}>
-                        Ask
-                      </Button>
-                    </form>
-                    {qaResult && (
-                      <div className="p-4 rounded-xl bg-slate-950 border border-brand-500/30 space-y-2">
-                        <div className="flex items-center justify-between">
-                          <Badge variant="brand">Grounded Answer</Badge>
-                          <span className="text-[11px] text-slate-400">Confidence {Math.round(qaResult.confidence * 100)}%</span>
-                        </div>
-                        <p className="text-xs text-slate-200 leading-relaxed">{qaResult.answer}</p>
-                        {qaResult.relevant_excerpts.length > 0 && (
-                          <div className="pt-2 border-t border-slate-800 space-y-1">
-                            <span className="text-[10px] font-bold uppercase text-slate-400">Source Excerpts</span>
-                            {qaResult.relevant_excerpts.map((ex, i) => (
-                              <p key={i} className="text-[11px] text-slate-400 italic">&ldquo;{ex}&rdquo;</p>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                  <StudyChatPanel
+                    noteId={selected.id}
+                    noteTitle={selected.title}
+                    noteSubject={selected.subject}
+                  />
                 )}
               </CardContent>
             </Card>

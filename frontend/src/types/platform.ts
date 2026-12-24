@@ -257,6 +257,29 @@ export interface NoteAskResult {
   confidence: number;
 }
 
+export interface StudyChatStatus {
+  live_ai_enabled: boolean;
+  active_provider: 'gemini' | 'groq' | 'local' | string;
+  has_gemini: boolean;
+  has_groq: boolean;
+}
+
+export interface StudyChatMessage {
+  id: number;
+  user_id: number;
+  note_id?: number | null;
+  role: 'user' | 'assistant' | string;
+  content: string;
+  provider: 'user' | 'gemini' | 'groq' | 'local' | string;
+  created_at: string;
+}
+
+export interface StudyChatSendResult {
+  user_message: StudyChatMessage;
+  assistant_message: StudyChatMessage;
+  provider: string;
+}
+
 // --- Phase 17: Opportunities ---
 export interface OpportunityRecord {
   id: number;

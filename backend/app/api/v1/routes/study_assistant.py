@@ -1,9 +1,12 @@
 from typing import List, Optional
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_active_user
+from app.core.exceptions import EntityNotFoundException, ForbiddenException
 from app.db.session import get_db
+from app.models.study_assistant import LectureNote, StudyChatMessage
 from app.models.user import User
 from app.schemas.common import ResponseEnvelope
 from app.schemas.study_assistant import (
@@ -18,7 +21,12 @@ from app.schemas.study_assistant import (
     NoteMCQResponse,
     NoteSummaryRequest,
     NoteSummaryResponse,
+    StudyChatMessageResponse,
+    StudyChatSendRequest,
+    StudyChatSendResponse,
+    StudyChatStatusResponse,
 )
+from app.services.ai_chat_service import generate_chat_reply, get_ai_status
 from app.services.study_assistant_service import study_assistant_service
 
 router = APIRouter(prefix="/study-assistant", tags=["AI Study Assistant"])
@@ -137,3 +145,122 @@ def ask_note(
 ):
     result = study_assistant_service.ask_note(db, current_user, note_id, payload.question)
     return ResponseEnvelope(success=True, data=result, message="Grounded answer extracted from lecture notes")
+
+
+@router.get("/chat/status", response_model=ResponseEnvelope[StudyChatStatusResponse])
+def get_chat_status(
+    current_user: User = Depends(get_current_active_user),
+):
+    return ResponseEnvelope(
+        success=True,
+        data=StudyChatStatusResponse(**get_ai_status()),
+        message="AI chat provider status retrieved",
+    )
+
+
+@router.get("/chat/history", response_model=ResponseEnvelope[List[StudyChatMessageResponse]])
+def get_chat_history(
+    note_id: Optional[int] = Query(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    stmt = select(StudyChatMessage).where(StudyChatMessage.user_id == current_user.id)
+    if note_id is not None:
+        stmt = stmt.where(StudyChatMessage.note_id == note_id)
+    else:
+        stmt = stmt.where(StudyChatMessage.note_id.is_(None))
+    stmt = stmt.order_by(StudyChatMessage.created_at.asc(), StudyChatMessage.id.asc())
+    messages = db.scalars(stmt).all()
+    return ResponseEnvelope(
+        success=True,
+        data=[StudyChatMessageResponse.model_validate(m) for m in messages],
+        message="Chat history retrieved",
+    )
+
+
+@router.post("/chat", response_model=ResponseEnvelope[StudyChatSendResponse])
+async def send_chat_message(
+    payload: StudyChatSendRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    note: Optional[LectureNote] = None
+    if payload.note_id is not None:
+        note = db.get(LectureNote, payload.note_id)
+        if not note:
+            raise EntityNotFoundException("LectureNote", payload.note_id)
+        if note.user_id != current_user.id and current_user.role not in ("admin", "campus_staff"):
+            raise ForbiddenException("You do not have access to this lecture note.")
+
+    # Load recent conversation history for multi-turn context
+    hist_stmt = select(StudyChatMessage).where(StudyChatMessage.user_id == current_user.id)
+    if note is not None:
+        hist_stmt = hist_stmt.where(StudyChatMessage.note_id == note.id)
+    else:
+        hist_stmt = hist_stmt.where(StudyChatMessage.note_id.is_(None))
+    hist_stmt = hist_stmt.order_by(StudyChatMessage.id.desc()).limit(12)
+    recent_rows = list(reversed(db.scalars(hist_stmt).all()))
+    history = [{"role": r.role, "content": r.content} for r in recent_rows]
+
+    user_msg = StudyChatMessage(
+        user_id=current_user.id,
+        note_id=note.id if note else None,
+        role="user",
+        content=payload.message.strip(),
+        provider="user",
+    )
+    db.add(user_msg)
+    db.flush()
+
+    reply_text, provider = await generate_chat_reply(
+        user_message=payload.message.strip(),
+        history=history,
+        note_title=note.title if note else None,
+        note_subject=note.subject if note else None,
+        note_text=note.extracted_text if note else None,
+    )
+
+    assistant_msg = StudyChatMessage(
+        user_id=current_user.id,
+        note_id=note.id if note else None,
+        role="assistant",
+        content=reply_text,
+        provider=provider,
+    )
+    db.add(assistant_msg)
+    db.commit()
+    db.refresh(user_msg)
+    db.refresh(assistant_msg)
+
+    return ResponseEnvelope(
+        success=True,
+        data=StudyChatSendResponse(
+            user_message=StudyChatMessageResponse.model_validate(user_msg),
+            assistant_message=StudyChatMessageResponse.model_validate(assistant_msg),
+            provider=provider,
+        ),
+        message=f"Reply generated via {provider}",
+    )
+
+
+@router.delete("/chat/history", response_model=ResponseEnvelope[dict])
+def clear_chat_history(
+    note_id: Optional[int] = Query(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    stmt = select(StudyChatMessage).where(StudyChatMessage.user_id == current_user.id)
+    if note_id is not None:
+        stmt = stmt.where(StudyChatMessage.note_id == note_id)
+    else:
+        stmt = stmt.where(StudyChatMessage.note_id.is_(None))
+    rows = db.scalars(stmt).all()
+    count = len(rows)
+    for r in rows:
+        db.delete(r)
+    db.commit()
+    return ResponseEnvelope(
+        success=True,
+        data={"deleted_count": count},
+        message="Chat history cleared",
+    )

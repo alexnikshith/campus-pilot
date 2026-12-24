@@ -108,3 +108,33 @@ class LectureNoteDetailResponse(BaseModel):
     mcqs: List[NoteMCQResponse] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
+
+
+class StudyChatStatusResponse(BaseModel):
+    live_ai_enabled: bool
+    active_provider: str  # gemini | groq | local
+    has_gemini: bool
+    has_groq: bool
+
+
+class StudyChatMessageResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_id: int
+    note_id: Optional[int] = None
+    role: str
+    content: str
+    provider: str
+    created_at: datetime
+
+
+class StudyChatSendRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=2000)
+    note_id: Optional[int] = None
+
+
+class StudyChatSendResponse(BaseModel):
+    user_message: StudyChatMessageResponse
+    assistant_message: StudyChatMessageResponse
+    provider: str

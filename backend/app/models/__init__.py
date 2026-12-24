@@ -21,7 +21,8 @@ from app.models.study_assistant import (
     NoteSummary,
     FlashcardDeck,
     Flashcard,
-    NoteMCQ
+    NoteMCQ,
+    StudyChatMessage
 )
 from app.models.marketplace import MarketplaceItem
 from app.models.community import (
@@ -55,6 +56,7 @@ __all__ = [
     "FlashcardDeck",
     "Flashcard",
     "NoteMCQ",
+    "StudyChatMessage",
     "MarketplaceItem",
     "CampusClub",
     "ClubMembership",

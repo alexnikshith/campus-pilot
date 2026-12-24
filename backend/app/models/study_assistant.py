@@ -143,3 +143,29 @@ class NoteMCQ(Base):
     )
 
     note: Mapped["LectureNote"] = relationship("LectureNote", back_populates="mcqs")
+
+
+class StudyChatMessage(Base):
+    __tablename__ = "study_chat_messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    note_id: Mapped[Optional[int]] = mapped_column(
+        Integer,
+        ForeignKey("lecture_notes.id", ondelete="CASCADE"),
+        index=True,
+        nullable=True,
+    )
+    role: Mapped[str] = mapped_column(String(20), nullable=False)  # user | assistant
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    provider: Mapped[str] = mapped_column(String(40), default="user", nullable=False)  # user | gemini | groq | local
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
