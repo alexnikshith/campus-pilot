@@ -96,12 +96,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* 1. Brand Header */}
       <button
         type="button"
-        onClick={() => navigate('/dashboard')}
+        onClick={() => window.location.reload()}
         className={cn(
           'flex items-center h-16 border-b border-slate-800 shrink-0 text-left focus:outline-none hover:bg-slate-950/60 transition-colors',
           isCollapsed ? 'justify-center px-0' : 'px-4 gap-3'
         )}
-        title="Go to Dashboard"
+        title="Refresh page"
       >
         <div className="relative w-9 h-9 rounded-xl bg-brand-400 flex items-center justify-center shrink-0 shadow-sm">
           <GraduationCap className="w-5 h-5 text-white" />
