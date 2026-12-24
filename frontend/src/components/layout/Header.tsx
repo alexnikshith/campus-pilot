@@ -78,7 +78,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobileNav }) => {
 
   return (
     <>
-      <header className="sticky top-0 z-20 flex items-center justify-between gap-2 h-16 px-4 sm:px-6 md:pl-7 border-b border-brand-500 bg-brand-400 text-white shadow-sm shrink-0">
+      <header className="sticky top-0 z-20 flex items-center justify-between gap-2 h-16 px-4 sm:px-6 border-b border-brand-500 bg-brand-400 text-white shadow-sm shrink-0">
         {/* 1. Left Section: Mobile Menu + Page Title */}
         <div className="flex items-center gap-3 min-w-0">
           <button
