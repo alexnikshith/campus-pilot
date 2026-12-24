@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_active_user
 from app.core.exceptions import EntityNotFoundException, ForbiddenException
-from app.db.session import get_db
+from app.db.session import engine, get_db
 from app.models.study_assistant import LectureNote, StudyChatMessage
 from app.models.user import User
 from app.schemas.common import ResponseEnvelope
@@ -39,10 +39,14 @@ def _ensure_chat_table(db: Session) -> None:
     if _chat_table_verified:
         return
     try:
-        StudyChatMessage.__table__.create(bind=db.get_bind(), checkfirst=True)
+        StudyChatMessage.__table__.create(bind=engine, checkfirst=True)
         _chat_table_verified = True
     except Exception:
-        pass
+        try:
+            StudyChatMessage.__table__.create(bind=db.get_bind(), checkfirst=True)
+            _chat_table_verified = True
+        except Exception:
+            pass
 
 
 @router.get("/notes", response_model=ResponseEnvelope[List[LectureNoteSummaryItem]])
