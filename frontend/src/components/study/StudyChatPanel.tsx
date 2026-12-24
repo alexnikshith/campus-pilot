@@ -73,8 +73,8 @@ export const StudyChatPanel: React.FC<StudyChatPanelProps> = ({
           prev ? { ...prev, active_provider: res.provider, live_ai_enabled: res.provider !== 'local' } : prev
         );
       }
-    } catch {
-      toastError('Could not send message. Please try again.');
+    } catch (err: any) {
+      toastError(err?.message || 'Could not send message. Please try again.');
       setInput(clean);
     } finally {
       setSending(false);

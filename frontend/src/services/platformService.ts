@@ -219,10 +219,14 @@ export const studyAssistantService = {
     return res.data.data;
   },
   async sendChatMessage(message: string, noteId?: number | null): Promise<StudyChatSendResult> {
-    const res = await apiClient.post<ApiResponse<StudyChatSendResult>>('/study-assistant/chat', {
-      message,
-      note_id: noteId ?? null,
-    });
+    const res = await apiClient.post<ApiResponse<StudyChatSendResult>>(
+      '/study-assistant/chat',
+      {
+        message,
+        note_id: noteId ?? null,
+      },
+      { timeout: 30000 }
+    );
     return res.data.data;
   },
   async clearChatHistory(noteId?: number | null): Promise<void> {

@@ -31,6 +31,19 @@ from app.services.study_assistant_service import study_assistant_service
 
 router = APIRouter(prefix="/study-assistant", tags=["AI Study Assistant"])
 
+_chat_table_verified = False
+
+
+def _ensure_chat_table(db: Session) -> None:
+    global _chat_table_verified
+    if _chat_table_verified:
+        return
+    try:
+        StudyChatMessage.__table__.create(bind=db.get_bind(), checkfirst=True)
+        _chat_table_verified = True
+    except Exception:
+        pass
+
 
 @router.get("/notes", response_model=ResponseEnvelope[List[LectureNoteSummaryItem]])
 def list_notes(
@@ -164,6 +177,7 @@ def get_chat_history(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
+    _ensure_chat_table(db)
     stmt = select(StudyChatMessage).where(StudyChatMessage.user_id == current_user.id)
     if note_id is not None:
         stmt = stmt.where(StudyChatMessage.note_id == note_id)
@@ -184,6 +198,7 @@ async def send_chat_message(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
+    _ensure_chat_table(db)
     note: Optional[LectureNote] = None
     if payload.note_id is not None:
         note = db.get(LectureNote, payload.note_id)
@@ -249,6 +264,7 @@ def clear_chat_history(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
+    _ensure_chat_table(db)
     stmt = select(StudyChatMessage).where(StudyChatMessage.user_id == current_user.id)
     if note_id is not None:
         stmt = stmt.where(StudyChatMessage.note_id == note_id)
