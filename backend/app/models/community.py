@@ -40,9 +40,110 @@ class CampusClub(Base):
         back_populates="club",
         cascade="all, delete-orphan"
     )
+    messages: Mapped[List["ClubMessage"]] = relationship(
+        "ClubMessage",
+        back_populates="club",
+        cascade="all, delete-orphan",
+    )
+    events: Mapped[List["ClubEvent"]] = relationship(
+        "ClubEvent",
+        back_populates="club",
+        cascade="all, delete-orphan",
+    )
 
     def __repr__(self) -> str:
         return f"<CampusClub id={self.id} name='{self.name}' campus='{self.campus_name}'>"
+
+
+class ClubMessage(Base):
+    __tablename__ = "club_messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True, autoincrement=True)
+    club_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("campus_clubs.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    author_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    is_announcement: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    club: Mapped["CampusClub"] = relationship("CampusClub", back_populates="messages")
+    author: Mapped["User"] = relationship("User")
+
+
+class ClubEvent(Base):
+    __tablename__ = "club_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True, autoincrement=True)
+    club_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("campus_clubs.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    creator_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    title: Mapped[str] = mapped_column(String(180), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    event_date: Mapped[str] = mapped_column(String(80), nullable=False)
+    location: Mapped[str] = mapped_column(String(200), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    club: Mapped["CampusClub"] = relationship("CampusClub", back_populates="events")
+    creator: Mapped["User"] = relationship("User")
+    rsvps: Mapped[List["ClubEventRSVP"]] = relationship(
+        "ClubEventRSVP",
+        back_populates="event",
+        cascade="all, delete-orphan",
+    )
+
+
+class ClubEventRSVP(Base):
+    __tablename__ = "club_event_rsvps"
+    __table_args__ = (
+        UniqueConstraint("event_id", "user_id", name="uq_club_event_user_rsvp"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True, autoincrement=True)
+    event_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("club_events.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    event: Mapped["ClubEvent"] = relationship("ClubEvent", back_populates="rsvps")
 
 
 class ClubMembership(Base):

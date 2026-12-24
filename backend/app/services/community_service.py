@@ -7,7 +7,10 @@ from app.core.exceptions import EntityNotFoundException, ForbiddenException
 from app.db.session import engine
 from app.models.community import (
     CampusClub,
+    ClubEvent,
+    ClubEventRSVP,
     ClubMembership,
+    ClubMessage,
     CommunityPost,
     CommunityPostComment,
     CommunityPostLike,
@@ -16,6 +19,12 @@ from app.models.community import (
 from app.models.user import User
 from app.schemas.community import (
     ClubCreateRequest,
+    ClubDetailResponse,
+    ClubEventCreateRequest,
+    ClubEventResponse,
+    ClubMemberResponse,
+    ClubMessageCreateRequest,
+    ClubMessageResponse,
     ClubResponse,
     CommunityPostCommentResponse,
     CommunityPostCreate,
@@ -31,15 +40,22 @@ def _ensure_engagement_tables(db: Session) -> None:
     global _engagement_tables_ready
     if _engagement_tables_ready:
         return
+    tables = (
+        CommunityPostLike.__table__,
+        CommunityPostComment.__table__,
+        ClubMessage.__table__,
+        ClubEvent.__table__,
+        ClubEventRSVP.__table__,
+    )
     try:
-        CommunityPostLike.__table__.create(bind=engine, checkfirst=True)
-        CommunityPostComment.__table__.create(bind=engine, checkfirst=True)
+        for tbl in tables:
+            tbl.create(bind=engine, checkfirst=True)
         _engagement_tables_ready = True
     except Exception:
         try:
             bind = db.get_bind()
-            CommunityPostLike.__table__.create(bind=bind, checkfirst=True)
-            CommunityPostComment.__table__.create(bind=bind, checkfirst=True)
+            for tbl in tables:
+                tbl.create(bind=bind, checkfirst=True)
             _engagement_tables_ready = True
         except Exception:
             pass
@@ -59,6 +75,7 @@ def _club_resp(club: CampusClub, user: User) -> ClubResponse:
         is_official=club.is_official,
         member_count=len(memberships),
         is_member=any(m.user_id == user.id for m in memberships),
+        is_lead=(club.lead_user_id == user.id or user.role in ("admin", "campus_staff")),
         created_at=club.created_at,
     )
 
@@ -118,6 +135,215 @@ class CommunityService:
         db.add(ClubMembership(club_id=club_id, user_id=user.id, role="member"))
         db.commit()
         return {"club_id": club_id, "is_member": True}
+
+    def _get_club_checked(self, db: Session, user: User, club_id: int) -> CampusClub:
+        club = db.scalars(
+            select(CampusClub)
+            .options(
+                joinedload(CampusClub.lead_user),
+                joinedload(CampusClub.memberships).joinedload(ClubMembership.user),
+            )
+            .where(CampusClub.id == club_id)
+        ).unique().first()
+        if not club:
+            raise EntityNotFoundException("CampusClub", club_id)
+        if user.role != "admin" and not campuses_match(club.campus_name, user.campus_name):
+            raise ForbiddenException("You can only access clubs on your own campus.")
+        return club
+
+    def get_club_detail(self, db: Session, user: User, club_id: int) -> ClubDetailResponse:
+        _ensure_engagement_tables(db)
+        club = self._get_club_checked(db, user, club_id)
+        is_mod = club.lead_user_id == user.id or user.role in ("admin", "campus_staff")
+
+        members = [
+            ClubMemberResponse(
+                user_id=m.user_id,
+                full_name=m.user.full_name if m.user else "Student",
+                email=m.user.email if m.user else "",
+                role="lead" if m.user_id == club.lead_user_id else m.role,
+                joined_at=m.joined_at,
+            )
+            for m in sorted(club.memberships or [], key=lambda x: (x.user_id != club.lead_user_id, x.joined_at))
+        ]
+
+        msg_rows = db.scalars(
+            select(ClubMessage)
+            .options(joinedload(ClubMessage.author))
+            .where(ClubMessage.club_id == club_id)
+            .order_by(ClubMessage.is_announcement.desc(), ClubMessage.created_at.asc(), ClubMessage.id.asc())
+        ).all()
+        messages = [
+            ClubMessageResponse(
+                id=m.id,
+                club_id=m.club_id,
+                author_id=m.author_id,
+                author_name=m.author.full_name if m.author else "Student",
+                content=m.content,
+                is_announcement=m.is_announcement,
+                can_delete=(m.author_id == user.id or is_mod),
+                created_at=m.created_at,
+            )
+            for m in msg_rows
+        ]
+
+        ev_rows = db.scalars(
+            select(ClubEvent)
+            .options(joinedload(ClubEvent.creator), joinedload(ClubEvent.rsvps))
+            .where(ClubEvent.club_id == club_id)
+            .order_by(ClubEvent.created_at.desc(), ClubEvent.id.desc())
+        ).unique().all()
+        events = [
+            ClubEventResponse(
+                id=ev.id,
+                club_id=ev.club_id,
+                creator_id=ev.creator_id,
+                creator_name=ev.creator.full_name if ev.creator else "Club Lead",
+                title=ev.title,
+                description=ev.description,
+                event_date=ev.event_date,
+                location=ev.location,
+                rsvp_count=len(ev.rsvps or []),
+                is_rsvped=any(r.user_id == user.id for r in (ev.rsvps or [])),
+                can_delete=(ev.creator_id == user.id or is_mod),
+                created_at=ev.created_at,
+            )
+            for ev in ev_rows
+        ]
+
+        return ClubDetailResponse(
+            club=_club_resp(club, user),
+            members=members,
+            messages=messages,
+            events=events,
+        )
+
+    def delete_club(self, db: Session, user: User, club_id: int) -> None:
+        club = db.get(CampusClub, club_id)
+        if not club:
+            raise EntityNotFoundException("CampusClub", club_id)
+        if club.lead_user_id != user.id and user.role not in ("admin", "campus_staff"):
+            raise ForbiddenException("Only the club lead or admin can delete this club.")
+        db.delete(club)
+        db.commit()
+
+    def post_club_message(
+        self, db: Session, user: User, club_id: int, payload: ClubMessageCreateRequest
+    ) -> ClubMessageResponse:
+        _ensure_engagement_tables(db)
+        club = self._get_club_checked(db, user, club_id)
+        is_mod = club.lead_user_id == user.id or user.role in ("admin", "campus_staff")
+        is_member = any(m.user_id == user.id for m in (club.memberships or []))
+        if not is_member and not is_mod:
+            raise ForbiddenException("Join this club first to participate in the club chat.")
+        msg = ClubMessage(
+            club_id=club_id,
+            author_id=user.id,
+            content=payload.content.strip(),
+            is_announcement=(payload.is_announcement and is_mod),
+        )
+        db.add(msg)
+        db.commit()
+        db.refresh(msg)
+        return ClubMessageResponse(
+            id=msg.id,
+            club_id=msg.club_id,
+            author_id=msg.author_id,
+            author_name=user.full_name,
+            content=msg.content,
+            is_announcement=msg.is_announcement,
+            can_delete=True,
+            created_at=msg.created_at,
+        )
+
+    def delete_club_message(self, db: Session, user: User, message_id: int) -> None:
+        _ensure_engagement_tables(db)
+        msg = db.get(ClubMessage, message_id)
+        if not msg:
+            raise EntityNotFoundException("ClubMessage", message_id)
+        club = db.get(CampusClub, msg.club_id)
+        is_allowed = (
+            msg.author_id == user.id
+            or (club and club.lead_user_id == user.id)
+            or user.role in ("admin", "campus_staff")
+        )
+        if not is_allowed:
+            raise ForbiddenException("You cannot delete this message.")
+        db.delete(msg)
+        db.commit()
+
+    def create_club_event(
+        self, db: Session, user: User, club_id: int, payload: ClubEventCreateRequest
+    ) -> ClubEventResponse:
+        _ensure_engagement_tables(db)
+        club = self._get_club_checked(db, user, club_id)
+        is_mod = club.lead_user_id == user.id or user.role in ("admin", "campus_staff")
+        if not is_mod:
+            raise ForbiddenException("Only the club lead or admin can schedule club events.")
+        ev = ClubEvent(
+            club_id=club_id,
+            creator_id=user.id,
+            title=payload.title.strip(),
+            description=payload.description.strip(),
+            event_date=payload.event_date.strip(),
+            location=payload.location.strip(),
+        )
+        db.add(ev)
+        db.commit()
+        db.refresh(ev)
+        return ClubEventResponse(
+            id=ev.id,
+            club_id=ev.club_id,
+            creator_id=ev.creator_id,
+            creator_name=user.full_name,
+            title=ev.title,
+            description=ev.description,
+            event_date=ev.event_date,
+            location=ev.location,
+            rsvp_count=0,
+            is_rsvped=False,
+            can_delete=True,
+            created_at=ev.created_at,
+        )
+
+    def delete_club_event(self, db: Session, user: User, event_id: int) -> None:
+        _ensure_engagement_tables(db)
+        ev = db.get(ClubEvent, event_id)
+        if not ev:
+            raise EntityNotFoundException("ClubEvent", event_id)
+        club = db.get(CampusClub, ev.club_id)
+        is_allowed = (
+            ev.creator_id == user.id
+            or (club and club.lead_user_id == user.id)
+            or user.role in ("admin", "campus_staff")
+        )
+        if not is_allowed:
+            raise ForbiddenException("You cannot delete this event.")
+        db.delete(ev)
+        db.commit()
+
+    def toggle_event_rsvp(self, db: Session, user: User, event_id: int) -> dict:
+        _ensure_engagement_tables(db)
+        ev = db.get(ClubEvent, event_id)
+        if not ev:
+            raise EntityNotFoundException("ClubEvent", event_id)
+        existing = db.scalar(
+            select(ClubEventRSVP).where(
+                ClubEventRSVP.event_id == event_id,
+                ClubEventRSVP.user_id == user.id,
+            )
+        )
+        if existing:
+            db.delete(existing)
+            is_rsvped = False
+        else:
+            db.add(ClubEventRSVP(event_id=event_id, user_id=user.id))
+            is_rsvped = True
+        db.commit()
+        rsvp_count = (
+            db.scalar(select(func.count(ClubEventRSVP.id)).where(ClubEventRSVP.event_id == event_id)) or 0
+        )
+        return {"event_id": event_id, "is_rsvped": is_rsvped, "rsvp_count": rsvp_count}
 
     # --- Community Posts ---
     def _serialize_post(self, p: CommunityPost, user: User) -> CommunityPostResponse:

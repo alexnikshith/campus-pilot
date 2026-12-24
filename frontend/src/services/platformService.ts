@@ -3,6 +3,9 @@ import { ApiResponse } from '../types';
 import {
   AdminStatsRecord,
   ApplicationTrackingRecord,
+  ClubDetailRecord,
+  ClubEventRecord,
+  ClubMessageRecord,
   ClubRecord,
   CodeExecutionResult,
   CodingProblemDetail,
@@ -321,6 +324,39 @@ export const communityService = {
   },
   async toggleClub(clubId: number): Promise<{ club_id: number; is_member: boolean }> {
     const res = await apiClient.post<ApiResponse<{ club_id: number; is_member: boolean }>>(`/community/clubs/${clubId}/join`);
+    return res.data.data;
+  },
+  async getClubDetail(clubId: number): Promise<ClubDetailRecord> {
+    const res = await apiClient.get<ApiResponse<ClubDetailRecord>>(`/community/clubs/${clubId}/detail`);
+    return res.data.data;
+  },
+  async deleteClub(clubId: number): Promise<void> {
+    await apiClient.delete(`/community/clubs/${clubId}`);
+  },
+  async postClubMessage(clubId: number, content: string, is_announcement = false): Promise<ClubMessageRecord> {
+    const res = await apiClient.post<ApiResponse<ClubMessageRecord>>(`/community/clubs/${clubId}/messages`, {
+      content,
+      is_announcement,
+    });
+    return res.data.data;
+  },
+  async deleteClubMessage(messageId: number): Promise<void> {
+    await apiClient.delete(`/community/clubs/messages/${messageId}`);
+  },
+  async createClubEvent(
+    clubId: number,
+    payload: { title: string; description: string; event_date: string; location: string }
+  ): Promise<ClubEventRecord> {
+    const res = await apiClient.post<ApiResponse<ClubEventRecord>>(`/community/clubs/${clubId}/events`, payload);
+    return res.data.data;
+  },
+  async deleteClubEvent(eventId: number): Promise<void> {
+    await apiClient.delete(`/community/clubs/events/${eventId}`);
+  },
+  async toggleEventRsvp(eventId: number): Promise<{ event_id: number; is_rsvped: boolean; rsvp_count: number }> {
+    const res = await apiClient.post<ApiResponse<{ event_id: number; is_rsvped: boolean; rsvp_count: number }>>(
+      `/community/clubs/events/${eventId}/rsvp`
+    );
     return res.data.data;
   },
   async listPosts(post_type?: string): Promise<CommunityPostRecord[]> {

@@ -27,7 +27,10 @@ from app.models.study_assistant import (
 from app.models.marketplace import MarketplaceItem
 from app.models.community import (
     CampusClub,
+    ClubEvent,
+    ClubEventRSVP,
     ClubMembership,
+    ClubMessage,
     CommunityPost,
     CommunityPostComment,
     CommunityPostLike,
@@ -62,6 +65,9 @@ __all__ = [
     "MarketplaceItem",
     "CampusClub",
     "ClubMembership",
+    "ClubMessage",
+    "ClubEvent",
+    "ClubEventRSVP",
     "CommunityPost",
     "CommunityPostLike",
     "CommunityPostComment",

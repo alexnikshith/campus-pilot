@@ -8,6 +8,11 @@ from app.models.user import User
 from app.schemas.common import ResponseEnvelope
 from app.schemas.community import (
     ClubCreateRequest,
+    ClubDetailResponse,
+    ClubEventCreateRequest,
+    ClubEventResponse,
+    ClubMessageCreateRequest,
+    ClubMessageResponse,
     ClubResponse,
     CommunityPostCommentCreate,
     CommunityPostCommentResponse,
@@ -53,6 +58,82 @@ def join_or_leave_club(
         success=True,
         data=res,
         message="Joined club successfully" if res["is_member"] else "Left club",
+    )
+
+
+@router.get("/clubs/{club_id}/detail", response_model=ResponseEnvelope[ClubDetailResponse])
+def get_club_detail(
+    club_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    detail = community_service.get_club_detail(db, current_user, club_id)
+    return ResponseEnvelope(success=True, data=detail, message="Club workspace loaded")
+
+
+@router.delete("/clubs/{club_id}", response_model=ResponseEnvelope[dict])
+def delete_club(
+    club_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    community_service.delete_club(db, current_user, club_id)
+    return ResponseEnvelope(success=True, data={"deleted_id": club_id}, message="Club deleted")
+
+
+@router.post("/clubs/{club_id}/messages", response_model=ResponseEnvelope[ClubMessageResponse], status_code=status.HTTP_201_CREATED)
+def post_club_message(
+    club_id: int,
+    payload: ClubMessageCreateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    msg = community_service.post_club_message(db, current_user, club_id, payload)
+    return ResponseEnvelope(success=True, data=msg, message="Message sent")
+
+
+@router.delete("/clubs/messages/{message_id}", response_model=ResponseEnvelope[dict])
+def delete_club_message(
+    message_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    community_service.delete_club_message(db, current_user, message_id)
+    return ResponseEnvelope(success=True, data={"deleted_id": message_id}, message="Message deleted")
+
+
+@router.post("/clubs/{club_id}/events", response_model=ResponseEnvelope[ClubEventResponse], status_code=status.HTTP_201_CREATED)
+def create_club_event(
+    club_id: int,
+    payload: ClubEventCreateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    ev = community_service.create_club_event(db, current_user, club_id, payload)
+    return ResponseEnvelope(success=True, data=ev, message="Event scheduled")
+
+
+@router.delete("/clubs/events/{event_id}", response_model=ResponseEnvelope[dict])
+def delete_club_event(
+    event_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    community_service.delete_club_event(db, current_user, event_id)
+    return ResponseEnvelope(success=True, data={"deleted_id": event_id}, message="Event deleted")
+
+
+@router.post("/clubs/events/{event_id}/rsvp", response_model=ResponseEnvelope[dict])
+def toggle_event_rsvp(
+    event_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    res = community_service.toggle_event_rsvp(db, current_user, event_id)
+    return ResponseEnvelope(
+        success=True,
+        data=res,
+        message="RSVP confirmed" if res["is_rsvped"] else "RSVP cancelled",
     )
 
 

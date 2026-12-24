@@ -10,6 +10,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Badge, Button, Card, CardContent, Input, Modal, Skeleton } from '../components/ui';
+import { ClubWorkspaceModal } from '../components/community/ClubWorkspaceModal';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { communityService } from '../services/platformService';
@@ -46,6 +47,7 @@ export const CommunityPage: React.FC = () => {
   const [clubName, setClubName] = useState('');
   const [clubCategory, setClubCategory] = useState('coding');
   const [clubDesc, setClubDesc] = useState('');
+  const [activeClubId, setActiveClubId] = useState<number | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -427,9 +429,14 @@ export const CommunityPage: React.FC = () => {
                   <p className="text-xs text-slate-400">{c.description}</p>
                   <p className="text-[11px] text-slate-500">{c.member_count} members • Lead: {c.lead_name}</p>
                 </div>
-                <Button variant={c.is_member ? 'outline' : 'primary'} size="sm" onClick={() => handleJoinToggle(c.id)}>
-                  {c.is_member ? 'Leave Club' : 'Join Club'}
-                </Button>
+                <div className="flex gap-2">
+                  <Button variant="primary" size="sm" className="flex-1" onClick={() => setActiveClubId(c.id)}>
+                    Open Club
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => handleJoinToggle(c.id)}>
+                    {c.is_member ? 'Leave' : 'Join'}
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           ))}
@@ -527,6 +534,12 @@ export const CommunityPage: React.FC = () => {
           <textarea value={clubDesc} onChange={(e) => setClubDesc(e.target.value)} rows={3} placeholder="What does this club build, host, or explore?" className="w-full rounded-xl bg-white border border-slate-700 p-3 text-xs text-slate-100" />
         </form>
       </Modal>
+      {/* Club Workspace Modal */}
+      <ClubWorkspaceModal
+        clubId={activeClubId}
+        onClose={() => setActiveClubId(null)}
+        onChanged={loadData}
+      />
     </div>
   );
 };

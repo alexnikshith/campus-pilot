@@ -347,7 +347,49 @@ export interface ClubRecord {
   is_official: boolean;
   member_count: number;
   is_member: boolean;
+  is_lead?: boolean;
   created_at: string;
+}
+
+export interface ClubMemberRecord {
+  user_id: number;
+  full_name: string;
+  email: string;
+  role: string;
+  joined_at: string;
+}
+
+export interface ClubMessageRecord {
+  id: number;
+  club_id: number;
+  author_id: number;
+  author_name: string;
+  content: string;
+  is_announcement: boolean;
+  can_delete: boolean;
+  created_at: string;
+}
+
+export interface ClubEventRecord {
+  id: number;
+  club_id: number;
+  creator_id: number;
+  creator_name: string;
+  title: string;
+  description: string;
+  event_date: string;
+  location: string;
+  rsvp_count: number;
+  is_rsvped: boolean;
+  can_delete: boolean;
+  created_at: string;
+}
+
+export interface ClubDetailRecord {
+  club: ClubRecord;
+  members: ClubMemberRecord[];
+  messages: ClubMessageRecord[];
+  events: ClubEventRecord[];
 }
 
 export interface CommunityPostCommentRecord {

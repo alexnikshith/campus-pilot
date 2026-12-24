@@ -24,7 +24,61 @@ class ClubResponse(BaseModel):
     is_official: bool
     member_count: int = 0
     is_member: bool = False
+    is_lead: bool = False
     created_at: datetime
+
+
+class ClubMemberResponse(BaseModel):
+    user_id: int
+    full_name: str
+    email: str
+    role: str
+    joined_at: datetime
+
+
+class ClubMessageCreateRequest(BaseModel):
+    content: str = Field(min_length=1, max_length=2000)
+    is_announcement: bool = False
+
+
+class ClubMessageResponse(BaseModel):
+    id: int
+    club_id: int
+    author_id: int
+    author_name: str
+    content: str
+    is_announcement: bool = False
+    can_delete: bool = False
+    created_at: datetime
+
+
+class ClubEventCreateRequest(BaseModel):
+    title: str = Field(min_length=2, max_length=180)
+    description: str = Field(min_length=2, max_length=2000)
+    event_date: str = Field(min_length=2, max_length=80)
+    location: str = Field(min_length=2, max_length=200)
+
+
+class ClubEventResponse(BaseModel):
+    id: int
+    club_id: int
+    creator_id: int
+    creator_name: str
+    title: str
+    description: str
+    event_date: str
+    location: str
+    rsvp_count: int = 0
+    is_rsvped: bool = False
+    can_delete: bool = False
+    created_at: datetime
+
+
+class ClubDetailResponse(BaseModel):
+    club: ClubResponse
+    members: List[ClubMemberResponse] = Field(default_factory=list)
+    messages: List[ClubMessageResponse] = Field(default_factory=list)
+    events: List[ClubEventResponse] = Field(default_factory=list)
 
 
 class CommunityPostCreate(BaseModel):
