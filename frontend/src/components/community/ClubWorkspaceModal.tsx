@@ -45,26 +45,33 @@ export const ClubWorkspaceModal: React.FC<ClubWorkspaceModalProps> = ({
   const [evDesc, setEvDesc] = useState('');
   const [savingEv, setSavingEv] = useState(false);
 
-  const loadDetail = useCallback(async () => {
+  const loadDetail = useCallback(async (opts?: { silent?: boolean }) => {
     if (!clubId) return;
-    setLoading(true);
+    if (!opts?.silent) setLoading(true);
     try {
       const data = await communityService.getClubDetail(clubId);
       setDetail(data);
     } catch (err: any) {
-      toastError(err?.message || 'Could not load club workspace.');
-      onClose();
+      if (!opts?.silent) {
+        toastError(err?.message || 'Could not load club workspace.');
+        onClose();
+      }
     } finally {
-      setLoading(false);
+      if (!opts?.silent) setLoading(false);
     }
   }, [clubId, onClose, toastError]);
 
   useEffect(() => {
-    if (clubId) {
-      setTab('chat');
-      setShowEventForm(false);
-      loadDetail();
-    }
+    if (!clubId) return;
+    setTab('chat');
+    setShowEventForm(false);
+    loadDetail();
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadDetail({ silent: true });
+      }
+    }, 8000);
+    return () => clearInterval(timer);
   }, [clubId, loadDetail]);
 
   if (!clubId) return null;

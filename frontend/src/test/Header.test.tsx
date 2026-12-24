@@ -3,6 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
 import { AuthProvider } from '../context/AuthContext';
+import { ToastProvider } from '../context/ToastContext';
 
 vi.mock('../services/profileService', () => ({
   default: {
@@ -42,6 +43,12 @@ vi.mock('../services/platformService', () => ({
   marketplaceService: { list: vi.fn().mockResolvedValue([]) },
   codingService: { listProblems: vi.fn().mockResolvedValue([]) },
   studyAssistantService: { listNotes: vi.fn().mockResolvedValue([]) },
+  notificationService: {
+    list: vi.fn().mockResolvedValue({ notifications: [], unread_count: 0 }),
+    markRead: vi.fn().mockResolvedValue(undefined),
+    markAllRead: vi.fn().mockResolvedValue(undefined),
+    clearAll: vi.fn().mockResolvedValue(undefined),
+  },
 }));
 
 describe('Header Interactive Controls', () => {
@@ -52,9 +59,11 @@ describe('Header Interactive Controls', () => {
   const renderHeader = () =>
     render(
       <MemoryRouter initialEntries={['/dashboard']}>
-        <AuthProvider>
-          <Header onToggleMobileNav={vi.fn()} />
-        </AuthProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <Header onToggleMobileNav={vi.fn()} />
+          </AuthProvider>
+        </ToastProvider>
       </MemoryRouter>
     );
 

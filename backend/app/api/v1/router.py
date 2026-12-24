@@ -15,6 +15,7 @@ from app.api.v1.routes import (
     community,
     facility,
     admin,
+    notifications,
 )
 
 api_v1_router = APIRouter()
@@ -34,3 +35,4 @@ api_v1_router.include_router(community.router)
 api_v1_router.include_router(facility.router)
 api_v1_router.include_router(admin.router)
 api_v1_router.include_router(admin.dashboard_router)
+api_v1_router.include_router(notifications.router)

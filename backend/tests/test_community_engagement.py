@@ -79,3 +79,17 @@ def test_short_post_likes_comments_and_permissions(client: TestClient, db_sessio
     matched_after = [p for p in feed_after if p["id"] == post_id][0]
     assert matched_after["comment_count"] == 0
     assert matched_after["like_count"] == 0
+
+    # Verify author received live persistent notifications for like & comment
+    notif_res = client.get("/api/v1/notifications", headers=_auth(author))
+    assert notif_res.status_code == 200
+    notifs = notif_res.json()["data"]["notifications"]
+    types = {n["type"] for n in notifs}
+    assert "like" in types
+    assert "comment" in types
+    assert notif_res.json()["data"]["unread_count"] >= 2
+
+    # Mark all read clears unread count
+    assert client.post("/api/v1/notifications/read-all", headers=_auth(author)).status_code == 200
+    after_read = client.get("/api/v1/notifications", headers=_auth(author)).json()["data"]
+    assert after_read["unread_count"] == 0

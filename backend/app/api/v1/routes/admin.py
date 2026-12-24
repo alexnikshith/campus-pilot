@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_active_user, require_role
 from app.core.campus import campuses_match
 from app.core.exceptions import BadRequestException, EntityNotFoundException
+from app.services.notification_service import create_notification
 from app.db.session import get_db
 from app.models.assessment import Assessment, AssessmentAttempt, Question
 from app.models.community import CampusClub
@@ -185,6 +186,17 @@ def update_user_role(
     target_user.role = payload.role
     db.commit()
     db.refresh(target_user)
+
+    create_notification(
+        db,
+        recipient_id=target_user.id,
+        actor_id=current_user.id,
+        actor_name=current_user.full_name,
+        notif_type="role_change",
+        title="Account Role Updated",
+        message=f"{current_user.full_name} changed your role to {target_user.role}.",
+        link="/admin" if target_user.role in ("admin", "campus_staff") else "/dashboard",
+    )
 
     return ResponseEnvelope(
         success=True,

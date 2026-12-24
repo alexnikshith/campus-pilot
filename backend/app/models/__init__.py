@@ -38,6 +38,7 @@ from app.models.community import (
 )
 from app.models.facility import FacilityTicket
 from app.models.coding import CodingProgress, CodingSubmission
+from app.models.notification import Notification
 
 __all__ = [
     "Base",
@@ -75,4 +76,5 @@ __all__ = [
     "FacilityTicket",
     "CodingProgress",
     "CodingSubmission",
+    "Notification",
 ]

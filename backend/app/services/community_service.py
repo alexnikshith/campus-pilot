@@ -17,6 +17,7 @@ from app.models.community import (
     TeamRequest,
 )
 from app.models.user import User
+from app.services.notification_service import create_notification, notify_many
 from app.schemas.community import (
     ClubCreateRequest,
     ClubDetailResponse,
@@ -134,6 +135,16 @@ class CommunityService:
             return {"club_id": club_id, "is_member": False}
         db.add(ClubMembership(club_id=club_id, user_id=user.id, role="member"))
         db.commit()
+        create_notification(
+            db,
+            recipient_id=club.lead_user_id,
+            actor_id=user.id,
+            actor_name=user.full_name,
+            notif_type="club_join",
+            title=f"New member in {club.name}",
+            message=f"{user.full_name} joined your club.",
+            link="/community",
+        )
         return {"club_id": club_id, "is_member": True}
 
     def _get_club_checked(self, db: Session, user: User, club_id: int) -> CampusClub:
@@ -245,6 +256,17 @@ class CommunityService:
         db.add(msg)
         db.commit()
         db.refresh(msg)
+        member_ids = [m.user_id for m in (club.memberships or [])]
+        notify_many(
+            db,
+            recipient_ids=member_ids,
+            actor_id=user.id,
+            actor_name=user.full_name,
+            notif_type="club_message",
+            title=(f"Announcement in {club.name}" if msg.is_announcement else f"New message in {club.name}"),
+            message=f"{user.full_name}: {msg.content[:120]}",
+            link="/community",
+        )
         return ClubMessageResponse(
             id=msg.id,
             club_id=msg.club_id,
@@ -291,6 +313,17 @@ class CommunityService:
         db.add(ev)
         db.commit()
         db.refresh(ev)
+        member_ids = [m.user_id for m in (club.memberships or [])]
+        notify_many(
+            db,
+            recipient_ids=member_ids,
+            actor_id=user.id,
+            actor_name=user.full_name,
+            notif_type="club_event",
+            title=f"New event in {club.name}",
+            message=f"{ev.title} • {ev.event_date} at {ev.location}",
+            link="/community",
+        )
         return ClubEventResponse(
             id=ev.id,
             club_id=ev.club_id,
@@ -340,6 +373,17 @@ class CommunityService:
             db.add(ClubEventRSVP(event_id=event_id, user_id=user.id))
             is_rsvped = True
         db.commit()
+        if is_rsvped:
+            create_notification(
+                db,
+                recipient_id=ev.creator_id,
+                actor_id=user.id,
+                actor_name=user.full_name,
+                notif_type="event_rsvp",
+                title="New Event RSVP",
+                message=f"{user.full_name} is attending '{ev.title}'.",
+                link="/community",
+            )
         rsvp_count = (
             db.scalar(select(func.count(ClubEventRSVP.id)).where(ClubEventRSVP.event_id == event_id)) or 0
         )
@@ -464,6 +508,17 @@ class CommunityService:
             db.add(CommunityPostLike(post_id=post_id, user_id=user.id))
             is_liked = True
         db.commit()
+        if is_liked:
+            create_notification(
+                db,
+                recipient_id=post.author_id,
+                actor_id=user.id,
+                actor_name=user.full_name,
+                notif_type="like",
+                title="New Like on Your Post",
+                message=f"{user.full_name} liked your post '{post.title}'.",
+                link="/community",
+            )
         like_count = (
             db.scalar(select(func.count(CommunityPostLike.id)).where(CommunityPostLike.post_id == post_id)) or 0
         )
@@ -485,6 +540,16 @@ class CommunityService:
         db.add(comment)
         db.commit()
         db.refresh(comment)
+        create_notification(
+            db,
+            recipient_id=post.author_id,
+            actor_id=user.id,
+            actor_name=user.full_name,
+            notif_type="comment",
+            title="New Comment on Your Post",
+            message=f"{user.full_name} commented on '{post.title}': {comment.content[:100]}",
+            link="/community",
+        )
         return CommunityPostCommentResponse(
             id=comment.id,
             post_id=comment.post_id,

@@ -1,150 +1,88 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Bell,
-  Briefcase,
-  CalendarRange,
+  Calendar,
   CheckCheck,
-  ClipboardCheck,
+  Heart,
+  Megaphone,
+  MessageCircle,
   RefreshCw,
-  ShoppingBag,
-  UserCheck,
-  Wrench,
+  ShieldCheck,
+  Trash2,
+  UserPlus,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import profileService from '../../services/profileService';
+import { useToast } from '../../context/ToastContext';
 import {
-  dashboardService,
-  facilityService,
-  opportunityService,
+  LiveNotificationRecord,
+  notificationService,
 } from '../../services/platformService';
 
-interface NotificationItem {
-  id: string;
-  title: string;
-  message: string;
-  href: string;
-  tone: 'brand' | 'warning' | 'success';
-  icon: React.FC<{ className?: string }>;
-}
-
-const getStorageKey = (userId?: string | number) => `pp_read_notifications_${userId || 'anon'}`;
+const POLL_INTERVAL_MS = 8000;
 
 export const NotificationsPopover: React.FC = () => {
   const { user } = useAuth();
+  const { info: toastInfo } = useToast();
   const navigate = useNavigate();
 
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [items, setItems] = useState<NotificationItem[]>([]);
-  const [readIds, setReadIds] = useState<string[]>(() => {
-    try {
-      const raw = localStorage.getItem(getStorageKey(user?.id));
-      return raw ? JSON.parse(raw) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [items, setItems] = useState<LiveNotificationRecord[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
 
+  const seenIdsRef = useRef<Set<number>>(new Set());
+  const initializedRef = useRef(false);
+
+  const fetchNotifications = useCallback(
+    async (opts?: { silent?: boolean }) => {
+      if (!user) return;
+      if (!opts?.silent) setLoading(true);
+      try {
+        const res = await notificationService.list();
+        const rows = res?.notifications || [];
+        setItems(rows);
+        setUnreadCount(res?.unread_count ?? rows.filter((r) => !r.is_read).length);
+
+        if (initializedRef.current) {
+          const freshUnread = rows.filter((r) => !r.is_read && !seenIdsRef.current.has(r.id));
+          if (freshUnread.length > 0) {
+            const latest = freshUnread[0];
+            toastInfo(`${latest.title}: ${latest.message}`);
+          }
+        }
+        rows.forEach((r) => seenIdsRef.current.add(r.id));
+        initializedRef.current = true;
+      } catch {
+        // silent network/test fallback
+      } finally {
+        if (!opts?.silent) setLoading(false);
+      }
+    },
+    [user, toastInfo]
+  );
+
+  // Initial load + automatic background polling (pauses when tab is hidden)
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(getStorageKey(user?.id));
-      setReadIds(raw ? JSON.parse(raw) : []);
-    } catch {
-      setReadIds([]);
-    }
-  }, [user?.id]);
+    seenIdsRef.current = new Set();
+    initializedRef.current = false;
+    fetchNotifications({ silent: true });
 
-  const loadNotifications = useCallback(async () => {
-    if (!user) return;
-    setLoading(true);
-    try {
-      const [summary, completeness, tickets, opportunities] = await Promise.all([
-        dashboardService.getSummary().catch(() => null),
-        profileService.getCompleteness().catch(() => null),
-        facilityService.listTickets().catch(() => []),
-        opportunityService.list().catch(() => []),
-      ]);
-
-      const next: NotificationItem[] = [];
-
-      if (completeness && completeness.total_percentage < 100) {
-        next.push({
-          id: `profile-${completeness.total_percentage}`,
-          title: `Profile ${completeness.total_percentage}% Complete`,
-          message: completeness.next_step_recommendation,
-          href: '/profile',
-          tone: 'warning',
-          icon: UserCheck,
-        });
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchNotifications({ silent: true });
       }
+    }, POLL_INTERVAL_MS);
 
-      if (summary) {
-        if (summary.assessments_completed === 0) {
-          next.push({
-            id: 'assessment-start',
-            title: 'Take Your First Diagnostic',
-            message: 'Complete a diagnostic test to unlock your personalized readiness score.',
-            href: '/assessments',
-            tone: 'brand',
-            icon: ClipboardCheck,
-          });
-        }
-        if (summary.study_tasks_pending > 0) {
-          next.push({
-            id: `study-pending-${summary.study_tasks_pending}`,
-            title: `${summary.study_tasks_pending} Study Task${summary.study_tasks_pending === 1 ? '' : 's'} Remaining`,
-            message: `Focus area: ${summary.focus_subject}`,
-            href: '/study-plan',
-            tone: 'brand',
-            icon: CalendarRange,
-          });
-        }
-        if (summary.campus_marketplace_count > 0) {
-          next.push({
-            id: `mkt-active-${summary.campus_marketplace_count}`,
-            title: `${summary.campus_marketplace_count} Active Campus Listing${summary.campus_marketplace_count === 1 ? '' : 's'}`,
-            message: 'Browse peer-to-peer textbooks, electronics, and tutoring offers.',
-            href: '/marketplace',
-            tone: 'success',
-            icon: ShoppingBag,
-          });
-        }
-      }
+    const onFocus = () => fetchNotifications({ silent: true });
+    window.addEventListener('focus', onFocus);
 
-      tickets.slice(0, 3).forEach((t) => {
-        next.push({
-          id: `ticket-${t.id}-${t.status}`,
-          title: `Ticket #${t.id}: ${t.status.replace('_', ' ')}`,
-          message: t.title,
-          href: '/hostel',
-          tone: t.status === 'resolved' ? 'success' : 'warning',
-          icon: Wrench,
-        });
-      });
-
-      const verifiedOpp = opportunities.find((o) => o.verification_status === 'verified');
-      if (verifiedOpp) {
-        next.push({
-          id: `opp-${verifiedOpp.id}`,
-          title: `Verified: ${verifiedOpp.job_title}`,
-          message: `${verifiedOpp.company_name} • ${verifiedOpp.location}`,
-          href: '/opportunities',
-          tone: 'brand',
-          icon: Briefcase,
-        });
-      }
-
-      setItems(next);
-    } finally {
-      setLoading(false);
-    }
-  }, [user]);
-
-  useEffect(() => {
-    loadNotifications();
-  }, [loadNotifications]);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [fetchNotifications]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -155,33 +93,36 @@ export const NotificationsPopover: React.FC = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, [isOpen]);
 
-  const unreadCount = items.filter((it) => !readIds.includes(it.id)).length;
-
-  const persistRead = (ids: string[]) => {
-    setReadIds(ids);
-    try {
-      localStorage.setItem(getStorageKey(user?.id), JSON.stringify(ids));
-    } catch {
-      // ignore storage quota errors
-    }
-  };
-
-  const markAllRead = () => {
-    persistRead(Array.from(new Set([...readIds, ...items.map((i) => i.id)])));
-  };
-
-  const handleOpenItem = (item: NotificationItem) => {
-    if (!readIds.includes(item.id)) {
-      persistRead([...readIds, item.id]);
+  const handleOpenItem = async (n: LiveNotificationRecord) => {
+    if (!n.is_read) {
+      setItems((prev) => prev.map((it) => (it.id === n.id ? { ...it, is_read: true } : it)));
+      setUnreadCount((c) => Math.max(0, c - 1));
+      notificationService.markRead(n.id).catch(() => {});
     }
     setIsOpen(false);
-    navigate(item.href);
+    navigate(n.link || '/community');
   };
 
-  const toneBadge = (tone: NotificationItem['tone']) => {
-    if (tone === 'success') return 'bg-emerald-50 text-emerald-600 border-emerald-200';
-    if (tone === 'warning') return 'bg-amber-50 text-amber-700 border-amber-200';
-    return 'bg-brand-50 text-brand-400 border-brand-800';
+  const handleMarkAllRead = async () => {
+    setItems((prev) => prev.map((it) => ({ ...it, is_read: true })));
+    setUnreadCount(0);
+    await notificationService.markAllRead().catch(() => {});
+  };
+
+  const handleClearAll = async () => {
+    setItems([]);
+    setUnreadCount(0);
+    await notificationService.clearAll().catch(() => {});
+  };
+
+  const iconForType = (type: string) => {
+    if (type === 'like') return <Heart className="w-4 h-4 text-rose-500" fill="currentColor" />;
+    if (type === 'comment') return <MessageCircle className="w-4 h-4 text-brand-400" />;
+    if (type === 'club_join') return <UserPlus className="w-4 h-4 text-emerald-600" />;
+    if (type === 'club_event' || type === 'event_rsvp') return <Calendar className="w-4 h-4 text-amber-600" />;
+    if (type === 'club_message') return <Megaphone className="w-4 h-4 text-brand-400" />;
+    if (type === 'role_change') return <ShieldCheck className="w-4 h-4 text-brand-400" />;
+    return <Bell className="w-4 h-4 text-brand-400" />;
   };
 
   return (
@@ -191,7 +132,7 @@ export const NotificationsPopover: React.FC = () => {
         onClick={() => {
           setIsOpen((prev) => {
             const next = !prev;
-            if (next) loadNotifications();
+            if (next) fetchNotifications();
             return next;
           });
         }}
@@ -219,13 +160,13 @@ export const NotificationsPopover: React.FC = () => {
               <div>
                 <h3 className="text-xs font-bold text-slate-100">Notifications</h3>
                 <p className="text-[10px] text-slate-400">
-                  {unreadCount > 0 ? `${unreadCount} unread update${unreadCount === 1 ? '' : 's'}` : 'All caught up'}
+                  {unreadCount > 0 ? `${unreadCount} unread • Auto-updating live` : 'All caught up • Live'}
                 </p>
               </div>
               <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  onClick={loadNotifications}
+                  onClick={() => fetchNotifications()}
                   className="p-1.5 rounded-lg text-slate-400 hover:text-brand-400 hover:bg-white transition-colors"
                   title="Refresh notifications"
                   aria-label="Refresh notifications"
@@ -235,11 +176,22 @@ export const NotificationsPopover: React.FC = () => {
                 {unreadCount > 0 && (
                   <button
                     type="button"
-                    onClick={markAllRead}
+                    onClick={handleMarkAllRead}
                     className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold text-brand-400 hover:bg-brand-50 transition-colors"
                   >
                     <CheckCheck className="w-3 h-3" />
-                    Mark read
+                    Read all
+                  </button>
+                )}
+                {items.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleClearAll}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-white transition-colors"
+                    title="Clear notifications"
+                    aria-label="Clear notifications"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 )}
                 <button
@@ -256,36 +208,33 @@ export const NotificationsPopover: React.FC = () => {
             <div className="max-h-80 overflow-y-auto sidebar-scroll divide-y divide-slate-800">
               {items.length === 0 ? (
                 <div className="py-10 px-4 text-center text-xs text-slate-400">
-                  No new notifications right now.
+                  No activity notifications yet. Likes, comments, club updates, and role changes appear here automatically!
                 </div>
               ) : (
-                items.map((item) => {
-                  const Icon = item.icon;
-                  const isUnread = !readIds.includes(item.id);
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => handleOpenItem(item)}
-                      className={`w-full flex items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-950 ${
-                        isUnread ? 'bg-brand-50/40' : 'bg-white'
-                      }`}
-                    >
-                      <div className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${toneBadge(item.tone)}`}>
-                        <Icon className="w-4 h-4" />
+                items.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleOpenItem(item)}
+                    className={`w-full flex items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-950 ${
+                      !item.is_read ? 'bg-brand-50/45' : 'bg-white'
+                    }`}
+                  >
+                    <div className="w-8 h-8 rounded-lg border border-slate-800 bg-slate-950 flex items-center justify-center shrink-0 mt-0.5">
+                      {iconForType(item.type)}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className={`text-xs truncate ${!item.is_read ? 'font-bold text-slate-100' : 'font-medium text-slate-200'}`}>
+                          {item.title}
+                        </p>
+                        {!item.is_read && <span className="w-2 h-2 rounded-full bg-brand-400 shrink-0" />}
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <p className={`text-xs truncate ${isUnread ? 'font-bold text-slate-100' : 'font-medium text-slate-200'}`}>
-                            {item.title}
-                          </p>
-                          {isUnread && <span className="w-2 h-2 rounded-full bg-brand-400 shrink-0" />}
-                        </div>
-                        <p className="text-[11px] text-slate-400 line-clamp-2 mt-0.5">{item.message}</p>
-                      </div>
-                    </button>
-                  );
-                })
+                      <p className="text-[11px] text-slate-300 line-clamp-2 mt-0.5">{item.message}</p>
+                      <p className="text-[10px] text-slate-400 mt-1">{new Date(item.created_at).toLocaleString()}</p>
+                    </div>
+                  </button>
+                ))
               )}
             </div>
           </div>

@@ -475,3 +475,33 @@ export const dashboardService = {
     return res.data.data;
   },
 };
+
+export interface LiveNotificationRecord {
+  id: number;
+  user_id: number;
+  actor_name: string;
+  type: string;
+  title: string;
+  message: string;
+  link: string;
+  is_read: boolean;
+  created_at: string;
+}
+
+export const notificationService = {
+  async list(): Promise<{ notifications: LiveNotificationRecord[]; unread_count: number }> {
+    const res = await apiClient.get<ApiResponse<{ notifications: LiveNotificationRecord[]; unread_count: number }>>(
+      '/notifications'
+    );
+    return res.data.data;
+  },
+  async markRead(id: number): Promise<void> {
+    await apiClient.post(`/notifications/${id}/read`);
+  },
+  async markAllRead(): Promise<void> {
+    await apiClient.post('/notifications/read-all');
+  },
+  async clearAll(): Promise<void> {
+    await apiClient.delete('/notifications');
+  },
+};

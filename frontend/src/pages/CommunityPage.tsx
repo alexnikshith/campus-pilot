@@ -49,8 +49,8 @@ export const CommunityPage: React.FC = () => {
   const [clubDesc, setClubDesc] = useState('');
   const [activeClubId, setActiveClubId] = useState<number | null>(null);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const loadData = useCallback(async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) setLoading(true);
     try {
       const [c, p, t] = await Promise.all([
         communityService.listClubs(),
@@ -61,14 +61,26 @@ export const CommunityPage: React.FC = () => {
       setPosts(p);
       setTeams(t);
     } catch {
-      toastError('Failed to load campus community data.');
+      if (!opts?.silent) toastError('Failed to load campus community data.');
     } finally {
-      setLoading(false);
+      if (!opts?.silent) setLoading(false);
     }
   }, [toastError]);
 
   useEffect(() => {
     loadData();
+    // Auto-refresh community feed, likes, comments & clubs every 8s when tab is visible
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadData({ silent: true });
+      }
+    }, 8000);
+    const onFocus = () => loadData({ silent: true });
+    window.addEventListener('focus', onFocus);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+    };
   }, [loadData]);
 
   const handleJoinToggle = async (clubId: number) => {
