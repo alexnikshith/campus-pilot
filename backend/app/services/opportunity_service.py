@@ -68,12 +68,21 @@ class OpportunityService:
             stmt = stmt.where(Opportunity.category == category)
         if verified_only:
             stmt = stmt.where(Opportunity.verification_status == "verified")
+        else:
+            stmt = stmt.where(Opportunity.verification_status != "expired")
         stmt = stmt.order_by(Opportunity.deadline.asc(), Opportunity.id.desc())
         opps = db.scalars(stmt).all()
 
+        now = datetime.now(timezone.utc)
         saved_ids, apps_map = self._user_maps(db, user.id)
         results: List[OpportunityResponse] = []
         for o in opps:
+            dl = o.deadline
+            if dl is not None:
+                if dl.tzinfo is None:
+                    dl = dl.replace(tzinfo=timezone.utc)
+                if dl < now:
+                    continue
             if search:
                 q = search.lower()
                 if (

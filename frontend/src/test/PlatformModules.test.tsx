@@ -4,6 +4,7 @@ import { StudyPlanPage } from '../pages/StudyPlanPage';
 import { CodingPage } from '../pages/CodingPage';
 import { OpportunitiesPage } from '../pages/OpportunitiesPage';
 import { ToastProvider } from '../context/ToastContext';
+import { AuthProvider } from '../context/AuthContext';
 import * as platformSvc from '../services/platformService';
 
 describe('Phases 8-21 Platform Modules', () => {
@@ -135,9 +136,11 @@ describe('Phases 8-21 Platform Modules', () => {
     vi.spyOn(platformSvc.opportunityService, 'listApplications').mockResolvedValue([]);
 
     render(
-      <ToastProvider>
-        <OpportunitiesPage />
-      </ToastProvider>
+      <AuthProvider>
+        <ToastProvider>
+          <OpportunitiesPage />
+        </ToastProvider>
+      </AuthProvider>
     );
 
     await waitFor(() => {

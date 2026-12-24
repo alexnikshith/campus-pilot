@@ -281,6 +281,31 @@ export const opportunityService = {
     const res = await apiClient.post<ApiResponse<ApplicationTrackingRecord>>(`/opportunities/${id}/track`, { status, notes });
     return res.data.data;
   },
+  async syncLiveJobs(): Promise<{ checked: number; added: number; total_verified: number }> {
+    const res = await apiClient.post<ApiResponse<{ checked: number; added: number; total_verified: number }>>(
+      '/opportunities/sync-live',
+      {},
+      { timeout: 25000 }
+    );
+    return res.data.data;
+  },
+  async create(payload: {
+    category: string;
+    company_name: string;
+    job_title: string;
+    description: string;
+    required_skills: string[];
+    eligibility_criteria: string;
+    graduation_years: number[];
+    location: string;
+    prize_or_stipend?: string;
+    application_url: string;
+    deadline: string;
+    source: string;
+  }): Promise<OpportunityRecord> {
+    const res = await apiClient.post<ApiResponse<OpportunityRecord>>('/opportunities', payload);
+    return res.data.data;
+  },
 };
 
 export const marketplaceService = {
