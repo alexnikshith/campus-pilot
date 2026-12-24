@@ -1,5 +1,6 @@
-from typing import List, Optional
+from typing import Dict, List, Optional
 from fastapi import APIRouter, Depends, Query, status
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_active_user
@@ -12,7 +13,27 @@ from app.schemas.mock_interview import (
     MockInterviewStats,
     MockInterviewSubmitRequest,
 )
+from app.services.live_interview_service import (
+    analyze_and_save_live_interview,
+    run_live_interview_turn,
+)
 from app.services.mock_interview_service import mock_interview_service
+
+
+class LiveInterviewTurnRequest(BaseModel):
+    role: str = Field(default="Software Development Engineer (SDE-1)", min_length=2, max_length=120)
+    category: str = Field(default="Mixed Full Loop", min_length=2, max_length=80)
+    difficulty: str = Field(default="Medium", pattern="^(Easy|Medium|Hard)$")
+    total_questions: int = Field(default=5, ge=2, le=10)
+    question_number: int = Field(default=1, ge=1, le=11)
+    messages: List[Dict[str, str]] = Field(default_factory=list)
+
+
+class LiveInterviewFinishRequest(BaseModel):
+    role: str = Field(default="Software Development Engineer (SDE-1)", min_length=2, max_length=120)
+    category: str = Field(default="Mixed Full Loop", min_length=2, max_length=80)
+    difficulty: str = Field(default="Medium", pattern="^(Easy|Medium|Hard)$")
+    messages: List[Dict[str, str]] = Field(min_length=1)
 
 router = APIRouter(prefix="/interviews", tags=["Mock Interview Simulator"])
 
@@ -42,6 +63,44 @@ def get_interview_history(
 ):
     history = mock_interview_service.get_history(db, current_user)
     return ResponseEnvelope(success=True, data=history, message="Mock interview history retrieved")
+
+
+@router.post("/live/turn", response_model=ResponseEnvelope[dict])
+async def live_interview_turn(
+    payload: LiveInterviewTurnRequest,
+    current_user: User = Depends(get_current_active_user),
+):
+    data = await run_live_interview_turn(
+        user=current_user,
+        role=payload.role,
+        category=payload.category,
+        difficulty=payload.difficulty,
+        total_questions=payload.total_questions,
+        question_number=payload.question_number,
+        messages=payload.messages,
+    )
+    return ResponseEnvelope(success=True, data=data, message="Interviewer turn generated")
+
+
+@router.post("/live/finish", response_model=ResponseEnvelope[MockInterviewResponse], status_code=status.HTTP_201_CREATED)
+async def finish_live_interview(
+    payload: LiveInterviewFinishRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    record = await analyze_and_save_live_interview(
+        db=db,
+        user=current_user,
+        role=payload.role,
+        category=payload.category,
+        difficulty=payload.difficulty,
+        messages=payload.messages,
+    )
+    return ResponseEnvelope(
+        success=True,
+        data=MockInterviewResponse.model_validate(record),
+        message="Live interview analyzed and saved",
+    )
 
 
 @router.post("/sessions", response_model=ResponseEnvelope[MockInterviewResponse], status_code=status.HTTP_201_CREATED)

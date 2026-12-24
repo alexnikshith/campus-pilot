@@ -77,7 +77,7 @@ export const studyPlanService = {
 };
 
 export const codingService = {
-  async listProblems(params?: { difficulty?: string; search?: string }): Promise<CodingProblemSummary[]> {
+  async listProblems(params?: { difficulty?: string; topic?: string; search?: string }): Promise<CodingProblemSummary[]> {
     const res = await apiClient.get<ApiResponse<CodingProblemSummary[]>>('/coding/problems', { params });
     return res.data.data;
   },
@@ -149,6 +149,26 @@ export const interviewService = {
   },
   async remove(id: number): Promise<void> {
     await apiClient.delete(`/interviews/${id}`);
+  },
+  async liveTurn(payload: {
+    role: string;
+    category: string;
+    difficulty: 'Easy' | 'Medium' | 'Hard';
+    total_questions: number;
+    question_number: number;
+    messages: { role: 'user' | 'assistant'; content: string }[];
+  }): Promise<{ reply: string; question_number: number; is_complete: boolean; provider: string }> {
+    const res = await apiClient.post<ApiResponse<any>>('/interviews/live/turn', payload, { timeout: 30000 });
+    return res.data.data;
+  },
+  async liveFinish(payload: {
+    role: string;
+    category: string;
+    difficulty: 'Easy' | 'Medium' | 'Hard';
+    messages: { role: 'user' | 'assistant'; content: string }[];
+  }): Promise<MockInterviewRecord> {
+    const res = await apiClient.post<ApiResponse<MockInterviewRecord>>('/interviews/live/finish', payload, { timeout: 35000 });
+    return res.data.data;
   },
 };
 

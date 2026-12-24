@@ -15,6 +15,7 @@ from app.schemas.assessment import (
     AttemptHistoryItem,
     AssessmentOverviewStats,
 )
+from app.data.quiz_topics_bank import ensure_expanded_quiz_content
 from app.services.assessment_service import assessment_service
 
 router = APIRouter(prefix="/assessments", tags=["Placement Readiness Assessments"])
@@ -31,6 +32,7 @@ def list_assessments(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
 ):
+    ensure_expanded_quiz_content(db)
     assessments = assessment_service.list_assessments(db, assessment_type=assessment_type)
     return ResponseEnvelope(
         success=True,

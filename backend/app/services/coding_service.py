@@ -361,6 +361,14 @@ PROBLEMS: List[Dict[str, Any]] = [
     },
 ]
 
+# Merge expanded 100+ LeetCode-pattern problem bank without duplicating existing IDs
+from app.data.coding_problems_bank import EXTRA_CODING_PROBLEMS as _EXTRA_CODING_PROBLEMS
+_EXISTING_PROBLEM_IDS = {p["id"] for p in PROBLEMS}
+for _prob in _EXTRA_CODING_PROBLEMS:
+    if _prob["id"] not in _EXISTING_PROBLEM_IDS:
+        PROBLEMS.append(_prob)
+        _EXISTING_PROBLEM_IDS.add(_prob["id"])
+
 # All coding progress and submissions are persisted in PostgreSQL (coding_progress & coding_submissions).
 
 

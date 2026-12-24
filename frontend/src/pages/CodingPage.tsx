@@ -29,6 +29,9 @@ export const CodingPage: React.FC = () => {
   const [language, setLanguage] = useState<'python' | 'javascript' | 'java' | 'cpp'>('python');
   const [code, setCode] = useState('');
   const [difficulty, setDifficulty] = useState('all');
+  const [topicFilter, setTopicFilter] = useState('all');
+  const [solvedFilter, setSolvedFilter] = useState<'all' | 'solved' | 'unsolved'>('all');
+  const [allTopics, setAllTopics] = useState<string[]>([]);
   const [search, setSearch] = useState('');
   const [loadingList, setLoadingList] = useState(true);
   const [running, setRunning] = useState(false);
@@ -43,11 +46,19 @@ export const CodingPage: React.FC = () => {
     try {
       const list = await codingService.listProblems({
         difficulty: difficulty !== 'all' ? difficulty : undefined,
+        topic: topicFilter !== 'all' ? topicFilter : undefined,
         search: search.trim() || undefined,
       });
-      setProblems(list);
-      if (!selected && list.length > 0) {
-        const detail = await codingService.getProblem(list[0].id);
+      if (topicFilter === 'all' && difficulty === 'all' && !search.trim()) {
+        setAllTopics(Array.from(new Set(list.map((p) => p.topic))).sort());
+      }
+      const filteredList =
+        solvedFilter === 'all'
+          ? list
+          : list.filter((p) => (solvedFilter === 'solved' ? p.solved : !p.solved));
+      setProblems(filteredList);
+      if (!selected && filteredList.length > 0) {
+        const detail = await codingService.getProblem(filteredList[0].id);
         setSelected(detail);
         const restoredLang = (detail.saved_language as 'python' | 'javascript' | 'java' | 'cpp') || 'python';
         setLanguage(restoredLang);
@@ -58,11 +69,11 @@ export const CodingPage: React.FC = () => {
     } finally {
       setLoadingList(false);
     }
-  }, [difficulty, search, selected, toastError]);
+  }, [difficulty, topicFilter, solvedFilter, search, selected, toastError]);
 
   useEffect(() => {
     loadProblems();
-  }, [difficulty, search]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [difficulty, topicFilter, solvedFilter, search]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSelectProblem = async (id: string) => {
     try {
@@ -198,6 +209,27 @@ export const CodingPage: React.FC = () => {
                     {d === 'all' ? 'All' : d}
                   </button>
                 ))}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={topicFilter}
+                  onChange={(e) => setTopicFilter(e.target.value)}
+                  className="rounded-lg bg-slate-950 border border-slate-800 px-2 py-1.5 text-[11px] text-slate-100"
+                >
+                  <option value="all">All Topics</option>
+                  {allTopics.map((t) => (
+                    <option key={t} value={t}>{t}</option>
+                  ))}
+                </select>
+                <select
+                  value={solvedFilter}
+                  onChange={(e) => setSolvedFilter(e.target.value as any)}
+                  className="rounded-lg bg-slate-950 border border-slate-800 px-2 py-1.5 text-[11px] text-slate-100"
+                >
+                  <option value="all">All Status</option>
+                  <option value="solved">Solved</option>
+                  <option value="unsolved">Unsolved</option>
+                </select>
               </div>
             </CardContent>
           </Card>

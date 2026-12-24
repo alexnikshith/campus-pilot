@@ -1,0 +1,237 @@
+import json
+import re
+from decimal import Decimal
+from typing import Any, Dict, List, Optional, Tuple
+
+from sqlalchemy.orm import Session
+
+from app.models.mock_interview import MockInterview
+from app.models.user import User
+from app.services.ai_chat_service import _call_gemini, _call_groq
+
+
+def _extract_json_block(text: str) -> Optional[Dict[str, Any]]:
+    cleaned = text.strip()
+    fence = re.search(r"```(?:json)?\s*(\{.*\})\s*```", cleaned, re.DOTALL)
+    if fence:
+        cleaned = fence.group(1)
+    else:
+        brace = re.search(r"\{.*\}", cleaned, re.DOTALL)
+        if brace:
+            cleaned = brace.group(0)
+    try:
+        parsed = json.loads(cleaned)
+        return parsed if isinstance(parsed, dict) else None
+    except json.JSONDecodeError:
+        return None
+
+
+async def _run_llm(system_prompt: str, history: List[Dict[str, str]], prompt: str) -> Tuple[Optional[str], str]:
+    groq_reply, _ = await _call_groq(system_prompt, history, prompt)
+    if groq_reply:
+        return groq_reply, "groq"
+    gemini_reply, _ = await _call_gemini(system_prompt, history, prompt)
+    if gemini_reply:
+        return gemini_reply, "gemini"
+    return None, "local"
+
+
+_FALLBACK_QUESTIONS: Dict[str, List[str]] = {
+    "Technical DSA & CS": [
+        "Explain how a Hash Map handles collisions and when its lookup time can degrade from O(1) to O(n).",
+        "What is the difference between a process and a thread, and why is thread context switching cheaper?",
+        "Walk me through finding a cycle in a linked list using O(1) extra space.",
+        "Explain ACID properties in DBMS with one concrete real-world transaction example.",
+        "When would you choose BFS over DFS on a graph?",
+        "What happens step by step during a TCP 3-way handshake and TLS negotiation?",
+        "Explain the difference between dynamic programming and greedy algorithms with an example.",
+    ],
+    "System Design": [
+        "Design a URL shortener like bit.ly. How would you generate short codes and handle high read traffic?",
+        "How would you design a rate limiter for a public REST API supporting thousands of requests per second?",
+        "Explain how you would scale a relational database when reads vastly outnumber writes.",
+        "Design a notification service that delivers email, SMS, and push alerts reliably.",
+        "What trade-offs guide choosing between SQL and NoSQL for a campus marketplace?",
+    ],
+    "HR / Behavioral": [
+        "Tell me about yourself and one technical project you're most proud of.",
+        "Describe a tough bug or deadline crunch you faced. What actions did you take and what was the outcome?",
+        "Tell me about a time you disagreed with a teammate's approach. How did you resolve it?",
+        "What is one technical weakness you've actively worked to improve recently?",
+        "Why are you interested in this role and where do you want to grow in the next 2 years?",
+    ],
+    "Mixed Full Loop": [
+        "Give me a quick intro about your favorite engineering project and the hardest trade-off in it.",
+        "Explain how you would design an LRU cache with O(1) get and put operations.",
+        "What is the difference between 3NF and BCNF in database normalization?",
+        "Describe a time you worked under pressure with a team to deliver a result.",
+        "How would you troubleshoot an API endpoint that suddenly becomes slow in production?",
+    ],
+}
+
+
+async def run_live_interview_turn(
+    user: User,
+    role: str,
+    category: str,
+    difficulty: str,
+    total_questions: int,
+    question_number: int,
+    messages: List[Dict[str, str]],
+) -> Dict[str, Any]:
+    first_name = (user.full_name or "Candidate").split(" ")[0]
+    is_start = len(messages) == 0
+    is_final_reply = question_number > total_questions
+
+    if is_final_reply:
+        return {
+            "reply": (
+                f"Thanks for completing all {total_questions} questions, {first_name}! "
+                "I have everything I need. Click **Generate Analysis & Score** to view your full interview evaluation."
+            ),
+            "question_number": total_questions,
+            "is_complete": True,
+            "provider": "system",
+        }
+
+    system_prompt = (
+        f"You are an experienced, friendly, realistic technical interviewer conducting a LIVE {difficulty} "
+        f"{category} interview for a **{role}** position with candidate **{first_name}**.\n\n"
+        f"Rules:\n"
+        f"- Speak naturally like a real interviewer (NOT a robot, NO rubrics or scores during the interview).\n"
+        f"- Keep each turn concise (3–6 lines max).\n"
+        f"- Ask **ONE** clear question at a time.\n"
+        f"- If this is Question 1, greet {first_name} briefly and ask Question 1.\n"
+        f"- If this is after a candidate answer, briefly react to something specific they said (1 short sentence of praise or constructive nudge), then ask Question {question_number} of {total_questions} (can be a natural follow-up or a new relevant topic).\n"
+        f"- Never give away the full solution during the interview."
+    )
+
+    if is_start:
+        prompt = f"Start the interview now. Greet {first_name} and ask Question 1 of {total_questions}."
+        history: List[Dict[str, str]] = []
+    else:
+        history = messages[:-1]
+        prompt = messages[-1]["content"]
+
+    reply, provider = await _run_llm(system_prompt, history, prompt)
+    if not reply:
+        bank = _FALLBACK_QUESTIONS.get(category, _FALLBACK_QUESTIONS["Mixed Full Loop"])
+        q = bank[(question_number - 1) % len(bank)]
+        if is_start:
+            reply = f"Hi {first_name}, welcome to your live **{role}** {category} interview! Let's jump right in.\n\n**Question {question_number} of {total_questions}:** {q}"
+        else:
+            reply = f"Got it, thanks for sharing your reasoning.\n\n**Question {question_number} of {total_questions}:** {q}"
+
+    return {
+        "reply": reply,
+        "question_number": question_number,
+        "is_complete": False,
+        "provider": provider,
+    }
+
+
+async def analyze_and_save_live_interview(
+    db: Session,
+    user: User,
+    role: str,
+    category: str,
+    difficulty: str,
+    messages: List[Dict[str, str]],
+) -> MockInterview:
+    candidate_turns = [m["content"] for m in messages if m.get("role") == "user"]
+    transcript_lines = [
+        f"{'Interviewer' if m.get('role') == 'assistant' else 'Candidate'}: {m.get('content', '')}"
+        for m in messages
+    ]
+    transcript = "\n".join(transcript_lines)[:12000]
+
+    system_prompt = (
+        "You are a senior hiring committee interviewer evaluating a completed live interview transcript.\n"
+        "Respond ONLY with a valid JSON object matching this exact schema (no markdown commentary outside JSON):\n"
+        "{\n"
+        '  "technical_accuracy_score": 7.5,\n'
+        '  "clarity_score": 8.0,\n'
+        '  "completeness_score": 7.0,\n'
+        '  "overall_score": 7.5,\n'
+        '  "hire_verdict": "Hire",\n'
+        '  "summary": "2-3 sentence honest executive assessment.",\n'
+        '  "strengths": ["specific strength 1", "specific strength 2"],\n'
+        '  "improvements": ["specific improvement 1", "specific improvement 2"],\n'
+        '  "question_reviews": [{"question": "short question summary", "feedback": "1-2 sentence targeted feedback & ideal hint"}]\n'
+        "}\n"
+        'hire_verdict must be one of: "Strong Hire", "Hire", "Lean Hire", "Needs Prep". '
+        "Be honest and fair — if answers are very short, vague, or off-topic, score lower (2-5)."
+    )
+
+    prompt = (
+        f"Role: {role}\nInterview Type: {category}\nDifficulty: {difficulty}\n\n"
+        f"TRANSCRIPT:\n{transcript}"
+    )
+
+    raw_reply, provider = await _run_llm(system_prompt, [], prompt)
+    parsed = _extract_json_block(raw_reply) if raw_reply else None
+
+    if parsed:
+        def _clamp(val: Any, default: float = 6.0) -> float:
+            try:
+                return round(max(0.0, min(10.0, float(val))), 1)
+            except Exception:
+                return default
+
+        tech = _clamp(parsed.get("technical_accuracy_score"))
+        clarity = _clamp(parsed.get("clarity_score"))
+        completeness = _clamp(parsed.get("completeness_score"))
+        overall = _clamp(parsed.get("overall_score"), round((tech * 0.45 + clarity * 0.25 + completeness * 0.30), 1))
+        verdict = str(parsed.get("hire_verdict") or ("Hire" if overall >= 7 else "Needs Prep"))
+        if verdict not in ("Strong Hire", "Hire", "Lean Hire", "Needs Prep"):
+            verdict = "Strong Hire" if overall >= 8.5 else "Hire" if overall >= 7 else "Lean Hire" if overall >= 5.5 else "Needs Prep"
+        summary = str(parsed.get("summary") or "Completed live mock interview session.")
+        strengths = [str(s) for s in (parsed.get("strengths") or [])][:4]
+        improvements = [str(s) for s in (parsed.get("improvements") or [])][:4]
+        reviews = parsed.get("question_reviews") if isinstance(parsed.get("question_reviews"), list) else []
+        is_ai = True
+    else:
+        # Clean deterministic fallback if offline
+        total_words = sum(len(t.split()) for t in candidate_turns)
+        avg_words = total_words / max(1, len(candidate_turns))
+        tech = round(min(9.0, 4.0 + avg_words / 18.0), 1)
+        clarity = round(min(9.0, 4.5 + avg_words / 22.0), 1)
+        completeness = round(min(9.0, 3.8 + len(candidate_turns) * 0.8), 1)
+        overall = round((tech * 0.45 + clarity * 0.25 + completeness * 0.30), 1)
+        verdict = "Hire" if overall >= 7 else "Lean Hire" if overall >= 5.5 else "Needs Prep"
+        summary = f"Completed {len(candidate_turns)} live interview turns ({total_words} words total). Provide concrete examples and complexity trade-offs to raise your score."
+        strengths = ["Completed live interview conversation cleanly", "Engaged across multiple prompts"]
+        improvements = ["Expand answers with trade-offs and real examples", "Quantify outcomes using the STAR structure"]
+        reviews = []
+        is_ai = False
+
+    record = MockInterview(
+        user_id=user.id,
+        role=role,
+        category=f"Live: {category}",
+        question_text=f"Live {difficulty} {category} Interview ({len(candidate_turns)} answers)",
+        student_answer=transcript,
+        technical_accuracy_score=Decimal(str(tech)),
+        clarity_score=Decimal(str(clarity)),
+        completeness_score=Decimal(str(completeness)),
+        overall_score=Decimal(str(overall)),
+        evaluation_rubric={
+            "hire_verdict": verdict,
+            "difficulty": difficulty,
+            "provider": provider,
+            "question_reviews": reviews,
+            "transcript": messages,
+        },
+        feedback_json={
+            "summary": summary,
+            "strengths": strengths,
+            "improvements": improvements,
+            "word_count": sum(len(t.split()) for t in candidate_turns),
+            "hire_verdict": verdict,
+        },
+        is_ai_evaluated=is_ai,
+    )
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+    return record
