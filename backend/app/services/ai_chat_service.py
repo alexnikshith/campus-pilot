@@ -27,7 +27,12 @@ def _local_fallback_reply(
     note_title: Optional[str] = None,
     note_subject: Optional[str] = None,
     note_text: Optional[str] = None,
+    diagnostics: Optional[List[str]] = None,
 ) -> str:
+    diag_note = ""
+    if diagnostics:
+        diag_note = "\n\nProvider status: " + " | ".join(diagnostics)
+
     if note_text:
         sentences = [
             s.strip()
@@ -45,21 +50,29 @@ def _local_fallback_reply(
         if scored:
             excerpts = "\n".join(f"- {s}" for _, s in scored[:3])
             return (
-                f"From your **{note_subject or 'lecture'}** notes (*{note_title}*):\n\n"
-                f"{excerpts}\n\n"
-                "_Tip: Add `GEMINI_API_KEY` in Vercel environment variables for full live conversational AI answers._"
+                f"From your {note_subject or 'lecture'} notes ({note_title}):\n\n"
+                f"{excerpts}"
+                f"{diag_note}"
             )
         return (
-            f"I searched *{note_title}* but couldn't find an exact keyword match for your question. "
-            "Try rephrasing with key terms from your note, or add `GEMINI_API_KEY` in Vercel environment variables "
-            "to enable full live Gemini AI chat."
+            f"I searched {note_title} but couldn't find an exact keyword match for your question. "
+            "Try rephrasing with key terms from your note."
+            f"{diag_note}"
+        )
+
+    if diagnostics:
+        return (
+            "Live AI providers could not be reached for this request.\n\n"
+            f"Diagnostics: {' | '.join(diagnostics)}\n\n"
+            "Check your GEMINI_API_KEY and GROQ_API_KEY values in Vercel → Settings → Environment Variables "
+            "(make sure they are active, valid API keys with no extra spaces) and redeploy."
         )
 
     return (
-        "Live AI chat is currently running in **Local Mode** because no `GEMINI_API_KEY` or `GROQ_API_KEY` is configured yet.\n\n"
+        "Live AI chat is currently running in Local Mode because no GEMINI_API_KEY or GROQ_API_KEY is configured yet.\n\n"
         "To activate free live AI responses:\n"
-        "1. Add `GEMINI_API_KEY` in **Vercel → Project → Settings → Environment Variables**.\n"
-        "2. Optionally add `GROQ_API_KEY` as a fast backup.\n"
+        "1. Add GEMINI_API_KEY in Vercel → Project → Settings → Environment Variables.\n"
+        "2. Optionally add GROQ_API_KEY as a fast backup.\n"
         "3. Redeploy your app."
     )
 
@@ -93,10 +106,10 @@ async def _call_gemini(
     system_prompt: str,
     history: List[Dict[str, str]],
     user_message: str,
-) -> Optional[str]:
+) -> Tuple[Optional[str], Optional[str]]:
     api_key = settings.effective_gemini_key
     if not api_key:
-        return None
+        return None, None
 
     models_to_try = [settings.GEMINI_MODEL.strip() or "gemini-2.5-flash"]
     for fallback_model in ("gemini-2.0-flash", "gemini-1.5-flash"):
@@ -118,11 +131,16 @@ async def _call_gemini(
         },
     }
 
+    last_err = "no response"
     async with httpx.AsyncClient(timeout=6.0) as client:
         for model in models_to_try:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
             try:
-                resp = await client.post(url, params={"key": api_key}, json=payload)
+                resp = await client.post(
+                    url,
+                    headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
+                    json=payload,
+                )
                 if resp.status_code == 200:
                     data = resp.json()
                     candidates = data.get("candidates") or []
@@ -130,27 +148,33 @@ async def _call_gemini(
                         parts = candidates[0].get("content", {}).get("parts") or []
                         text = "".join(p.get("text", "") for p in parts).strip()
                         if text:
-                            return text
-                elif resp.status_code in (400, 404):
-                    logger.warning("Gemini model %s returned %s, trying fallback model", model, resp.status_code)
-                    continue
+                            return text, None
+                    last_err = f"{model}: empty reply"
                 else:
-                    logger.warning("Gemini request returned HTTP %s", resp.status_code)
-                    break
+                    msg = ""
+                    try:
+                        msg = (resp.json().get("error") or {}).get("message", "")[:90]
+                    except Exception:
+                        pass
+                    last_err = f"{model}: HTTP {resp.status_code}" + (f" ({msg})" if msg else "")
+                    logger.warning("Gemini error: %s", last_err)
+                    if resp.status_code in (401, 403):
+                        break
             except Exception as exc:
-                logger.warning("Gemini request failed: %s", type(exc).__name__)
+                last_err = f"{model}: {type(exc).__name__}"
+                logger.warning("Gemini exception: %s", last_err)
                 break
-    return None
+    return None, f"Gemini [{last_err}]"
 
 
 async def _call_groq(
     system_prompt: str,
     history: List[Dict[str, str]],
     user_message: str,
-) -> Optional[str]:
+) -> Tuple[Optional[str], Optional[str]]:
     api_key = settings.GROQ_API_KEY.strip()
     if not api_key:
-        return None
+        return None, None
 
     messages: List[Dict[str, str]] = [{"role": "system", "content": system_prompt}]
     for msg in history[-MAX_HISTORY_MESSAGES:]:
@@ -158,32 +182,49 @@ async def _call_groq(
         messages.append({"role": role, "content": msg["content"]})
     messages.append({"role": "user", "content": user_message})
 
-    payload = {
-        "model": settings.GROQ_MODEL.strip() or "llama-3.3-70b-versatile",
-        "messages": messages,
-        "temperature": 0.6,
-        "max_tokens": 1024,
-    }
+    models_to_try = [settings.GROQ_MODEL.strip() or "llama-3.3-70b-versatile"]
+    for fb in ("llama-3.1-8b-instant", "gemma2-9b-it"):
+        if fb not in models_to_try:
+            models_to_try.append(fb)
 
-    try:
-        async with httpx.AsyncClient(timeout=6.0) as client:
-            resp = await client.post(
-                "https://api.groq.com/openai/v1/chat/completions",
-                headers={"Authorization": f"Bearer {api_key}"},
-                json=payload,
-            )
-            if resp.status_code == 200:
-                data = resp.json()
-                choices = data.get("choices") or []
-                if choices:
-                    text = (choices[0].get("message", {}).get("content") or "").strip()
-                    if text:
-                        return text
-            else:
-                logger.warning("Groq request returned HTTP %s", resp.status_code)
-    except Exception as exc:
-        logger.warning("Groq request failed: %s", type(exc).__name__)
-    return None
+    last_err = "no response"
+    async with httpx.AsyncClient(timeout=6.0) as client:
+        for model in models_to_try:
+            payload = {
+                "model": model,
+                "messages": messages,
+                "temperature": 0.6,
+                "max_tokens": 1024,
+            }
+            try:
+                resp = await client.post(
+                    "https://api.groq.com/openai/v1/chat/completions",
+                    headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+                    json=payload,
+                )
+                if resp.status_code == 200:
+                    data = resp.json()
+                    choices = data.get("choices") or []
+                    if choices:
+                        text = (choices[0].get("message", {}).get("content") or "").strip()
+                        if text:
+                            return text, None
+                    last_err = f"{model}: empty reply"
+                else:
+                    msg = ""
+                    try:
+                        msg = (resp.json().get("error") or {}).get("message", "")[:90]
+                    except Exception:
+                        pass
+                    last_err = f"{model}: HTTP {resp.status_code}" + (f" ({msg})" if msg else "")
+                    logger.warning("Groq error: %s", last_err)
+                    if resp.status_code in (401, 403):
+                        break
+            except Exception as exc:
+                last_err = f"{model}: {type(exc).__name__}"
+                logger.warning("Groq exception: %s", last_err)
+                break
+    return None, f"Groq [{last_err}]"
 
 
 def get_ai_status() -> Dict[str, object]:
@@ -215,13 +256,18 @@ async def generate_chat_reply(
     Tries Gemini first, then Groq, then falls back cleanly to local note matching.
     """
     system_prompt = _build_system_prompt(note_title, note_subject, note_text)
+    diagnostics: List[str] = []
 
-    gemini_reply = await _call_gemini(system_prompt, history, user_message)
+    gemini_reply, gemini_err = await _call_gemini(system_prompt, history, user_message)
     if gemini_reply:
         return gemini_reply, "gemini"
+    if gemini_err:
+        diagnostics.append(gemini_err)
 
-    groq_reply = await _call_groq(system_prompt, history, user_message)
+    groq_reply, groq_err = await _call_groq(system_prompt, history, user_message)
     if groq_reply:
         return groq_reply, "groq"
+    if groq_err:
+        diagnostics.append(groq_err)
 
-    return _local_fallback_reply(user_message, note_title, note_subject, note_text), "local"
+    return _local_fallback_reply(user_message, note_title, note_subject, note_text, diagnostics), "local"
