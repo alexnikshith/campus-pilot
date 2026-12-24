@@ -29,9 +29,25 @@ class ClubResponse(BaseModel):
 
 class CommunityPostCreate(BaseModel):
     post_type: str = Field(default="project_showcase", pattern="^(project_showcase|idea|event_announcement|general)$")
-    title: str = Field(min_length=4, max_length=200)
-    content: str = Field(min_length=10, max_length=5000)
+    title: str = Field(min_length=2, max_length=200)
+    content: str = Field(min_length=2, max_length=5000)
     tags: List[str] = Field(default_factory=list)
+
+
+class CommunityPostCommentCreate(BaseModel):
+    content: str = Field(min_length=1, max_length=1500)
+
+
+class CommunityPostCommentResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    post_id: int
+    author_id: int
+    author_name: str = "Student"
+    content: str
+    can_delete: bool = False
+    created_at: datetime
 
 
 class CommunityPostResponse(BaseModel):
@@ -46,6 +62,10 @@ class CommunityPostResponse(BaseModel):
     content: str
     tags: List[str] = Field(default_factory=list)
     is_author: bool = False
+    like_count: int = 0
+    is_liked: bool = False
+    comment_count: int = 0
+    comments: List[CommunityPostCommentResponse] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
 

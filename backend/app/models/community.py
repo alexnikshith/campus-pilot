@@ -97,9 +97,75 @@ class CommunityPost(Base, TimestampMixin):
     tags: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
 
     author: Mapped["User"] = relationship("User", back_populates="community_posts")
+    likes: Mapped[List["CommunityPostLike"]] = relationship(
+        "CommunityPostLike",
+        back_populates="post",
+        cascade="all, delete-orphan",
+    )
+    comments: Mapped[List["CommunityPostComment"]] = relationship(
+        "CommunityPostComment",
+        back_populates="post",
+        cascade="all, delete-orphan",
+        order_by="CommunityPostComment.created_at.asc()",
+    )
 
     def __repr__(self) -> str:
         return f"<CommunityPost id={self.id} title='{self.title}' type='{self.post_type}'>"
+
+
+class CommunityPostLike(Base):
+    __tablename__ = "community_post_likes"
+    __table_args__ = (
+        UniqueConstraint("post_id", "user_id", name="uq_community_post_user_like"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True, autoincrement=True)
+    post_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("community_posts.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    post: Mapped["CommunityPost"] = relationship("CommunityPost", back_populates="likes")
+
+
+class CommunityPostComment(Base):
+    __tablename__ = "community_post_comments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True, autoincrement=True)
+    post_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("community_posts.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    author_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    post: Mapped["CommunityPost"] = relationship("CommunityPost", back_populates="comments")
+    author: Mapped["User"] = relationship("User")
 
 
 class TeamRequest(Base, TimestampMixin):

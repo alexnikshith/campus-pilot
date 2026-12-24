@@ -9,6 +9,8 @@ from app.schemas.common import ResponseEnvelope
 from app.schemas.community import (
     ClubCreateRequest,
     ClubResponse,
+    CommunityPostCommentCreate,
+    CommunityPostCommentResponse,
     CommunityPostCreate,
     CommunityPostResponse,
     TeamRequestCreate,
@@ -83,6 +85,41 @@ def delete_post(
 ):
     community_service.delete_post(db, current_user, post_id)
     return ResponseEnvelope(success=True, data={"deleted_id": post_id}, message="Post removed")
+
+
+@router.post("/posts/{post_id}/like", response_model=ResponseEnvelope[dict])
+def toggle_post_like(
+    post_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    res = community_service.toggle_post_like(db, current_user, post_id)
+    return ResponseEnvelope(
+        success=True,
+        data=res,
+        message="Post liked" if res["is_liked"] else "Like removed",
+    )
+
+
+@router.post("/posts/{post_id}/comments", response_model=ResponseEnvelope[CommunityPostCommentResponse], status_code=status.HTTP_201_CREATED)
+def add_post_comment(
+    post_id: int,
+    payload: CommunityPostCommentCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    comment = community_service.add_comment(db, current_user, post_id, payload.content)
+    return ResponseEnvelope(success=True, data=comment, message="Comment posted")
+
+
+@router.delete("/comments/{comment_id}", response_model=ResponseEnvelope[dict])
+def delete_post_comment(
+    comment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    community_service.delete_comment(db, current_user, comment_id)
+    return ResponseEnvelope(success=True, data={"deleted_id": comment_id}, message="Comment deleted")
 
 
 @router.get("/team-requests", response_model=ResponseEnvelope[List[TeamRequestResponse]])

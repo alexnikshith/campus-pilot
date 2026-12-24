@@ -8,6 +8,7 @@ import {
   CodingProblemDetail,
   CodingProblemSummary,
   CodingSubmissionRecord,
+  CommunityPostCommentRecord,
   CommunityPostRecord,
   DashboardSummaryRecord,
   FacilityTicketRecord,
@@ -333,6 +334,22 @@ export const communityService = {
   },
   async deletePost(id: number): Promise<void> {
     await apiClient.delete(`/community/posts/${id}`);
+  },
+  async togglePostLike(id: number): Promise<{ post_id: number; is_liked: boolean; like_count: number }> {
+    const res = await apiClient.post<ApiResponse<{ post_id: number; is_liked: boolean; like_count: number }>>(
+      `/community/posts/${id}/like`
+    );
+    return res.data.data;
+  },
+  async addComment(postId: number, content: string): Promise<CommunityPostCommentRecord> {
+    const res = await apiClient.post<ApiResponse<CommunityPostCommentRecord>>(
+      `/community/posts/${postId}/comments`,
+      { content }
+    );
+    return res.data.data;
+  },
+  async deleteComment(commentId: number): Promise<void> {
+    await apiClient.delete(`/community/comments/${commentId}`);
   },
   async listTeamRequests(status?: string): Promise<TeamRequestRecord[]> {
     const params = status && status !== 'all' ? { status } : undefined;

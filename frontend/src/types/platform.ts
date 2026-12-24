@@ -350,6 +350,16 @@ export interface ClubRecord {
   created_at: string;
 }
 
+export interface CommunityPostCommentRecord {
+  id: number;
+  post_id: number;
+  author_id: number;
+  author_name: string;
+  content: string;
+  can_delete: boolean;
+  created_at: string;
+}
+
 export interface CommunityPostRecord {
   id: number;
   author_id: number;
@@ -360,6 +370,10 @@ export interface CommunityPostRecord {
   content: string;
   tags: string[];
   is_author: boolean;
+  like_count?: number;
+  is_liked?: boolean;
+  comment_count?: number;
+  comments?: CommunityPostCommentRecord[];
   created_at: string;
   updated_at: string;
 }

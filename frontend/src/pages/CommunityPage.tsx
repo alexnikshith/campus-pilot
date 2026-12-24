@@ -1,18 +1,35 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { MessageSquare, Plus, Trash2, UserPlus, Users } from 'lucide-react';
+import {
+  Heart,
+  MessageCircle,
+  MessageSquare,
+  Plus,
+  Send,
+  Trash2,
+  UserPlus,
+  Users,
+} from 'lucide-react';
 import { Badge, Button, Card, CardContent, Input, Modal, Skeleton } from '../components/ui';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { communityService } from '../services/platformService';
 import { ClubRecord, CommunityPostRecord, TeamRequestRecord } from '../types/platform';
 
 export const CommunityPage: React.FC = () => {
+  const { user } = useAuth();
   const { success: toastSuccess, error: toastError } = useToast();
+  const isAdminOrStaff = user?.role === 'admin' || user?.role === 'campus_staff';
 
   const [tab, setTab] = useState<'feed' | 'clubs' | 'teams'>('feed');
   const [clubs, setClubs] = useState<ClubRecord[]>([]);
   const [posts, setPosts] = useState<CommunityPostRecord[]>([]);
   const [teams, setTeams] = useState<TeamRequestRecord[]>([]);
   const [loading, setLoading] = useState(true);
+
+  const [openComments, setOpenComments] = useState<Record<number, boolean>>({});
+  const [commentDrafts, setCommentDrafts] = useState<Record<number, string>>({});
+  const [likingId, setLikingId] = useState<number | null>(null);
+  const [commentingId, setCommentingId] = useState<number | null>(null);
 
   const [showPostModal, setShowPostModal] = useState(false);
   const [postTitle, setPostTitle] = useState('');
@@ -27,7 +44,7 @@ export const CommunityPage: React.FC = () => {
 
   const [showClubModal, setShowClubModal] = useState(false);
   const [clubName, setClubName] = useState('');
-  const [clubCategory, setClubCategory] = useState('technical');
+  const [clubCategory, setClubCategory] = useState('coding');
   const [clubDesc, setClubDesc] = useState('');
 
   const loadData = useCallback(async () => {
@@ -57,15 +74,15 @@ export const CommunityPage: React.FC = () => {
       const res = await communityService.toggleClub(clubId);
       toastSuccess(res.is_member ? 'Joined club!' : 'Left club.');
       loadData();
-    } catch {
-      toastError('Could not update membership.');
+    } catch (err: any) {
+      toastError(err?.message || 'Could not update membership.');
     }
   };
 
   const handleCreatePost = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!postTitle.trim() || !postContent.trim()) {
-      toastError('Please enter both a title and post content.');
+    if (postTitle.trim().length < 2 || postContent.trim().length < 2) {
+      toastError('Please enter at least 2 characters for both title and content.');
       return;
     }
     try {
@@ -81,8 +98,74 @@ export const CommunityPage: React.FC = () => {
       setPostTags('');
       toastSuccess('Published to campus feed!');
       loadData();
-    } catch {
-      toastError('Failed to create post.');
+    } catch (err: any) {
+      toastError(err?.message || 'Failed to create post.');
+    }
+  };
+
+  const handleToggleLike = async (postId: number) => {
+    if (likingId === postId) return;
+    setLikingId(postId);
+    try {
+      const res = await communityService.togglePostLike(postId);
+      setPosts((prev) =>
+        prev.map((p) =>
+          p.id === postId
+            ? { ...p, is_liked: res.is_liked, like_count: res.like_count }
+            : p
+        )
+      );
+    } catch (err: any) {
+      toastError(err?.message || 'Could not update like.');
+    } finally {
+      setLikingId(null);
+    }
+  };
+
+  const handleAddComment = async (postId: number) => {
+    const text = (commentDrafts[postId] || '').trim();
+    if (!text) return;
+    setCommentingId(postId);
+    try {
+      const newComment = await communityService.addComment(postId, text);
+      setPosts((prev) =>
+        prev.map((p) =>
+          p.id === postId
+            ? {
+                ...p,
+                comment_count: (p.comment_count ?? 0) + 1,
+                comments: [...(p.comments ?? []), newComment],
+              }
+            : p
+        )
+      );
+      setCommentDrafts((prev) => ({ ...prev, [postId]: '' }));
+      setOpenComments((prev) => ({ ...prev, [postId]: true }));
+      toastSuccess('Comment posted!');
+    } catch (err: any) {
+      toastError(err?.message || 'Failed to post comment.');
+    } finally {
+      setCommentingId(null);
+    }
+  };
+
+  const handleDeleteComment = async (postId: number, commentId: number) => {
+    try {
+      await communityService.deleteComment(commentId);
+      setPosts((prev) =>
+        prev.map((p) =>
+          p.id === postId
+            ? {
+                ...p,
+                comment_count: Math.max(0, (p.comment_count ?? 1) - 1),
+                comments: (p.comments ?? []).filter((c) => c.id !== commentId),
+              }
+            : p
+        )
+      );
+      toastSuccess('Comment deleted.');
+    } catch (err: any) {
+      toastError(err?.message || 'Could not delete comment.');
     }
   };
 
@@ -103,8 +186,8 @@ export const CommunityPage: React.FC = () => {
       setClubDesc('');
       toastSuccess('Campus club created!');
       loadData();
-    } catch {
-      toastError('Failed to create club.');
+    } catch (err: any) {
+      toastError(err?.message || 'Failed to create club.');
     }
   };
 
@@ -127,8 +210,8 @@ export const CommunityPage: React.FC = () => {
       setTeamDesc('');
       toastSuccess('Teammate request posted!');
       loadData();
-    } catch {
-      toastError('Failed to post team request.');
+    } catch (err: any) {
+      toastError(err?.message || 'Failed to post team request.');
     }
   };
 
@@ -137,12 +220,12 @@ export const CommunityPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2.5 mb-1">
-            <span className="p-2 rounded-xl bg-brand-500/10 text-brand-400 border border-brand-500/20">
+            <span className="p-2 rounded-xl bg-brand-50 text-brand-400 border border-brand-800">
               <Users className="w-5 h-5" />
             </span>
             <h1 className="text-2xl font-bold text-slate-100 tracking-tight">Campus Technical Community</h1>
           </div>
-          <p className="text-sm text-slate-400">Discover campus clubs, share project showcases, and find hackathon teammates.</p>
+          <p className="text-sm text-slate-400">Discover campus clubs, share project showcases, like & comment, and find hackathon teammates.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" leftIcon={<Plus className="w-4 h-4" />} onClick={() => setShowClubModal(true)}>
@@ -168,7 +251,7 @@ export const CommunityPage: React.FC = () => {
             type="button"
             onClick={() => setTab(t.id as any)}
             className={`px-4 py-2 rounded-xl text-xs font-bold ${
-              tab === t.id ? 'bg-brand-400 text-white font-semibold' : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-100'
+              tab === t.id ? 'bg-brand-400 text-white font-semibold' : 'bg-white text-slate-400 border border-slate-800 hover:text-slate-100'
             }`}
           >
             {t.label}
@@ -179,42 +262,157 @@ export const CommunityPage: React.FC = () => {
       {loading ? (
         <Skeleton className="h-48 w-full rounded-2xl" />
       ) : tab === 'feed' ? (
-        <div className="space-y-4">
-          {posts.map((p) => (
-            <Card key={p.id}>
-              <CardContent className="p-5 space-y-2.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Badge variant="brand" className="capitalize">{p.post_type.replace('_', ' ')}</Badge>
-                    <span className="text-xs text-slate-400">by {p.author_name}</span>
-                  </div>
-                  {p.is_author && (
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await communityService.deletePost(p.id);
-                        toastSuccess('Post deleted');
-                        loadData();
-                      }}
-                      className="text-slate-500 hover:text-rose-400"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-                <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
-                  <MessageSquare className="w-4 h-4 text-brand-400" /> {p.title}
-                </h3>
-                <p className="text-xs text-slate-300 leading-relaxed">{p.content}</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {p.tags.map((tg) => (
-                    <span key={tg} className="px-2 py-0.5 rounded text-[10px] bg-slate-800 text-slate-300">#{tg}</span>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+        posts.length === 0 ? (
+          <Card><CardContent className="p-10 text-center text-sm text-slate-400">No community posts yet. Publish the first one!</CardContent></Card>
+        ) : (
+          <div className="space-y-4">
+            {posts.map((p) => {
+              const comments = p.comments ?? [];
+              const commentsOpen = Boolean(openComments[p.id]);
+              return (
+                <Card key={p.id}>
+                  <CardContent className="p-5 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="brand" className="capitalize">{p.post_type.replace('_', ' ')}</Badge>
+                        <span className="text-xs font-medium text-slate-300">by {p.author_name}</span>
+                        <span className="text-[11px] text-slate-400">• {new Date(p.created_at).toLocaleString()}</span>
+                      </div>
+                      {(p.is_author || isAdminOrStaff) && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await communityService.deletePost(p.id);
+                              toastSuccess('Post deleted');
+                              loadData();
+                            } catch (err: any) {
+                              toastError(err?.message || 'Could not delete post.');
+                            }
+                          }}
+                          className="p-1 text-slate-400 hover:text-rose-400 transition-colors"
+                          title="Delete post"
+                          aria-label="Delete post"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+
+                    <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
+                      <MessageSquare className="w-4 h-4 text-brand-400 shrink-0" /> {p.title}
+                    </h3>
+                    <p className="text-xs text-slate-200 leading-relaxed whitespace-pre-wrap">{p.content}</p>
+
+                    {p.tags.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {p.tags.map((tg) => (
+                          <span key={tg} className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-950 border border-slate-800 text-slate-300">
+                            #{tg}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Like & Comment Action Bar */}
+                    <div className="pt-3 border-t border-slate-800 flex items-center gap-3">
+                      <button
+                        type="button"
+                        disabled={likingId === p.id}
+                        onClick={() => handleToggleLike(p.id)}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                          p.is_liked
+                            ? 'bg-brand-50 text-brand-400 border-brand-800'
+                            : 'bg-white text-slate-300 border-slate-800 hover:border-brand-300 hover:text-brand-400'
+                        }`}
+                      >
+                        <Heart className="w-3.5 h-3.5" fill={p.is_liked ? 'currentColor' : 'none'} />
+                        <span>{p.like_count ?? 0}</span>
+                        <span>{p.is_liked ? 'Liked' : 'Like'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setOpenComments((prev) => ({ ...prev, [p.id]: !prev[p.id] }))}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                          commentsOpen
+                            ? 'bg-brand-50 text-brand-400 border-brand-800'
+                            : 'bg-white text-slate-300 border-slate-800 hover:border-brand-300 hover:text-brand-400'
+                        }`}
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        <span>{p.comment_count ?? comments.length}</span>
+                        <span>{(p.comment_count ?? comments.length) === 1 ? 'Comment' : 'Comments'}</span>
+                      </button>
+                    </div>
+
+                    {/* Expandable Comments Thread */}
+                    {commentsOpen && (
+                      <div className="pt-3 space-y-3">
+                        {comments.length === 0 ? (
+                          <p className="text-[11px] text-slate-400">No comments yet. Be the first to reply!</p>
+                        ) : (
+                          <div className="space-y-2">
+                            {comments.map((c) => (
+                              <div
+                                key={c.id}
+                                className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-start justify-between gap-3"
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex flex-wrap items-center gap-2 mb-0.5">
+                                    <span className="text-xs font-semibold text-slate-100">{c.author_name}</span>
+                                    <span className="text-[10px] text-slate-400">{new Date(c.created_at).toLocaleString()}</span>
+                                  </div>
+                                  <p className="text-xs text-slate-200 whitespace-pre-wrap leading-relaxed">{c.content}</p>
+                                </div>
+                                {c.can_delete && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteComment(p.id, c.id)}
+                                    className="p-1 text-slate-400 hover:text-rose-400 transition-colors shrink-0"
+                                    title="Delete comment"
+                                    aria-label="Delete comment"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            handleAddComment(p.id);
+                          }}
+                          className="flex items-center gap-2"
+                        >
+                          <input
+                            value={commentDrafts[p.id] || ''}
+                            onChange={(e) => setCommentDrafts((prev) => ({ ...prev, [p.id]: e.target.value }))}
+                            placeholder="Write a comment..."
+                            className="flex-1 rounded-xl bg-white border border-slate-700 px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-brand-400"
+                          />
+                          <Button
+                            type="submit"
+                            variant="primary"
+                            size="sm"
+                            isLoading={commentingId === p.id}
+                            disabled={!(commentDrafts[p.id] || '').trim()}
+                            leftIcon={<Send className="w-3.5 h-3.5" />}
+                          >
+                            Post
+                          </Button>
+                        </form>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        )
       ) : tab === 'clubs' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {clubs.map((c) => (
@@ -277,17 +475,17 @@ export const CommunityPage: React.FC = () => {
         footer={<div className="flex justify-end gap-2 w-full"><Button variant="outline" size="sm" onClick={() => setShowPostModal(false)}>Cancel</Button><Button variant="primary" size="sm" onClick={handleCreatePost}>Publish</Button></div>}
       >
         <form onSubmit={handleCreatePost} className="space-y-3">
-          <Input label="Title" required value={postTitle} onChange={(e) => setPostTitle(e.target.value)} />
+          <Input label="Title" required value={postTitle} onChange={(e) => setPostTitle(e.target.value)} placeholder="e.g., Looking for Hackathon Team" />
           <div>
             <label className="block text-xs font-semibold text-slate-300 mb-1.5">Type</label>
-            <select value={postType} onChange={(e) => setPostType(e.target.value)} className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-100">
+            <select value={postType} onChange={(e) => setPostType(e.target.value)} className="w-full rounded-xl bg-white border border-slate-700 px-3 py-2 text-xs text-slate-100">
               <option value="project_showcase">Project Showcase</option>
               <option value="idea">Idea</option>
               <option value="event_announcement">Event Announcement</option>
               <option value="general">General</option>
             </select>
           </div>
-          <textarea value={postContent} onChange={(e) => setPostContent(e.target.value)} rows={4} placeholder="Share details..." className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs text-slate-100" />
+          <textarea value={postContent} onChange={(e) => setPostContent(e.target.value)} rows={4} placeholder="Share details..." className="w-full rounded-xl bg-white border border-slate-700 p-3 text-xs text-slate-100" />
           <Input label="Tags (comma separated)" value={postTags} onChange={(e) => setPostTags(e.target.value)} placeholder="React, FastAPI, Hackathon" />
         </form>
       </Modal>
@@ -302,9 +500,10 @@ export const CommunityPage: React.FC = () => {
         <form onSubmit={handleCreateTeam} className="space-y-3">
           <Input label="Event / Project Name" required value={teamEvent} onChange={(e) => setTeamEvent(e.target.value)} placeholder="e.g., Smart India Hackathon 2026" />
           <Input label="Roles Needed (comma separated)" required value={teamRoles} onChange={(e) => setTeamRoles(e.target.value)} placeholder="Frontend, ML Engineer, UI/UX" />
-          <textarea value={teamDesc} onChange={(e) => setTeamDesc(e.target.value)} rows={3} placeholder="Describe what you're building..." className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs text-slate-100" />
+          <textarea value={teamDesc} onChange={(e) => setTeamDesc(e.target.value)} rows={3} placeholder="Describe what you're building..." className="w-full rounded-xl bg-white border border-slate-700 p-3 text-xs text-slate-100" />
         </form>
       </Modal>
+
       {/* Create Club Modal */}
       <Modal
         isOpen={showClubModal}
@@ -316,15 +515,16 @@ export const CommunityPage: React.FC = () => {
           <Input label="Club Name" required value={clubName} onChange={(e) => setClubName(e.target.value)} placeholder="e.g., Systems & Cloud Guild" />
           <div>
             <label className="block text-xs font-semibold text-slate-300 mb-1.5">Category</label>
-            <select value={clubCategory} onChange={(e) => setClubCategory(e.target.value)} className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-100">
-              <option value="technical">Technical</option>
+            <select value={clubCategory} onChange={(e) => setClubCategory(e.target.value)} className="w-full rounded-xl bg-white border border-slate-700 px-3 py-2 text-xs text-slate-100">
+              <option value="coding">Coding</option>
+              <option value="robotics">Robotics</option>
+              <option value="ai">AI</option>
               <option value="cultural">Cultural</option>
-              <option value="sports">Sports</option>
+              <option value="design">Design</option>
               <option value="entrepreneurship">Entrepreneurship</option>
-              <option value="research">Research</option>
             </select>
           </div>
-          <textarea value={clubDesc} onChange={(e) => setClubDesc(e.target.value)} rows={3} placeholder="What does this club build, host, or explore?" className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs text-slate-100" />
+          <textarea value={clubDesc} onChange={(e) => setClubDesc(e.target.value)} rows={3} placeholder="What does this club build, host, or explore?" className="w-full rounded-xl bg-white border border-slate-700 p-3 text-xs text-slate-100" />
         </form>
       </Modal>
     </div>

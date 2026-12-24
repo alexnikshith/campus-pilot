@@ -29,6 +29,8 @@ from app.models.community import (
     CampusClub,
     ClubMembership,
     CommunityPost,
+    CommunityPostComment,
+    CommunityPostLike,
     TeamRequest
 )
 from app.models.facility import FacilityTicket
@@ -61,6 +63,8 @@ __all__ = [
     "CampusClub",
     "ClubMembership",
     "CommunityPost",
+    "CommunityPostLike",
+    "CommunityPostComment",
     "TeamRequest",
     "FacilityTicket",
     "CodingProgress",
