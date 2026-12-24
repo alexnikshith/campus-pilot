@@ -145,6 +145,24 @@ export interface InterviewQuestionPrompt {
   suggested_points: string[];
 }
 
+export interface InterviewDeliveryMetrics {
+  total_duration_sec: number;
+  avg_wpm: number;
+  total_words: number;
+  total_filler_words: number;
+  filler_breakdown: Record<string, number>;
+  voice_turns: number;
+  total_turns: number;
+}
+
+export interface QuestionReviewItem {
+  question: string;
+  score?: number;
+  your_summary?: string;
+  feedback: string;
+  ideal_answer?: string;
+}
+
 export interface MockInterviewRecord {
   id: number;
   user_id: number;
@@ -161,12 +179,22 @@ export interface MockInterviewRecord {
     keywords_matched?: string[];
     keyword_coverage_pct?: number;
     suggested_points?: string[];
+    hire_verdict?: string;
+    difficulty?: string;
+    provider?: string;
+    question_reviews?: QuestionReviewItem[];
+    delivery_metrics?: Partial<InterviewDeliveryMetrics>;
+    communication_tips?: string[];
+    transcript?: { role: 'user' | 'assistant'; content: string }[];
   } | null;
   feedback_json?: {
     summary?: string;
     strengths?: string[];
     improvements?: string[];
+    communication_tips?: string[];
     word_count?: number;
+    hire_verdict?: string;
+    delivery_metrics?: Partial<InterviewDeliveryMetrics>;
   } | null;
   is_ai_evaluated: boolean;
   created_at: string;

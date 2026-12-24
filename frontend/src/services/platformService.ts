@@ -171,6 +171,15 @@ export const interviewService = {
     category: string;
     difficulty: 'Easy' | 'Medium' | 'Hard';
     messages: { role: 'user' | 'assistant'; content: string }[];
+    delivery_metrics?: {
+      total_duration_sec: number;
+      avg_wpm: number;
+      total_words: number;
+      total_filler_words: number;
+      filler_breakdown: Record<string, number>;
+      voice_turns: number;
+      total_turns: number;
+    };
   }): Promise<MockInterviewRecord> {
     const res = await apiClient.post<ApiResponse<MockInterviewRecord>>('/interviews/live/finish', payload, { timeout: 35000 });
     return res.data.data;

@@ -137,6 +137,7 @@ async def analyze_and_save_live_interview(
     category: str,
     difficulty: str,
     messages: List[Dict[str, str]],
+    delivery_metrics: Optional[Dict[str, Any]] = None,
 ) -> MockInterview:
     candidate_turns = [m["content"] for m in messages if m.get("role") == "user"]
     transcript_lines = [
@@ -144,6 +145,17 @@ async def analyze_and_save_live_interview(
         for m in messages
     ]
     transcript = "\n".join(transcript_lines)[:12000]
+
+    delivery_context = ""
+    if delivery_metrics:
+        delivery_context = (
+            f"\nDELIVERY METRICS (recorded live):\n"
+            f"- Total speaking time: {delivery_metrics.get('total_duration_sec', 0)}s\n"
+            f"- Average speaking pace: {delivery_metrics.get('avg_wpm', 0)} WPM (ideal is 120-160 WPM)\n"
+            f"- Total filler words: {delivery_metrics.get('total_filler_words', 0)}\n"
+            f"- Filler word breakdown: {json.dumps(delivery_metrics.get('filler_breakdown', {}))}\n"
+            f"- Voice recorded answers: {delivery_metrics.get('voice_turns', 0)} of {len(candidate_turns)}\n"
+        )
 
     system_prompt = (
         "You are a senior hiring committee interviewer evaluating a completed live interview transcript.\n"
@@ -157,27 +169,38 @@ async def analyze_and_save_live_interview(
         '  "summary": "2-3 sentence honest executive assessment.",\n'
         '  "strengths": ["specific strength 1", "specific strength 2"],\n'
         '  "improvements": ["specific improvement 1", "specific improvement 2"],\n'
-        '  "question_reviews": [{"question": "short question summary", "feedback": "1-2 sentence targeted feedback & ideal hint"}]\n'
+        '  "communication_tips": ["specific coaching tip on pace, structure, or clarity"],\n'
+        '  "question_reviews": [\n'
+        '    {\n'
+        '      "question": "short question text",\n'
+        '      "score": 7.5,\n'
+        '      "your_summary": "1 sentence summarizing what the candidate covered",\n'
+        '      "feedback": "1-2 sentence targeted critique on gaps or strengths",\n'
+        '      "ideal_answer": "concise 2-4 sentence model answer a strong candidate would give"\n'
+        '    }\n'
+        '  ]\n'
         "}\n"
         'hire_verdict must be one of: "Strong Hire", "Hire", "Lean Hire", "Needs Prep". '
-        "Be honest and fair — if answers are very short, vague, or off-topic, score lower (2-5)."
+        "Be honest and fair — if answers are very short, vague, or off-topic, score lower (2-5). "
+        "Include one item in question_reviews for every question the candidate answered."
     )
 
     prompt = (
-        f"Role: {role}\nInterview Type: {category}\nDifficulty: {difficulty}\n\n"
+        f"Role: {role}\nInterview Type: {category}\nDifficulty: {difficulty}\n"
+        f"{delivery_context}\n"
         f"TRANSCRIPT:\n{transcript}"
     )
 
     raw_reply, provider = await _run_llm(system_prompt, [], prompt)
     parsed = _extract_json_block(raw_reply) if raw_reply else None
 
-    if parsed:
-        def _clamp(val: Any, default: float = 6.0) -> float:
-            try:
-                return round(max(0.0, min(10.0, float(val))), 1)
-            except Exception:
-                return default
+    def _clamp(val: Any, default: float = 6.0) -> float:
+        try:
+            return round(max(0.0, min(10.0, float(val))), 1)
+        except Exception:
+            return default
 
+    if parsed:
         tech = _clamp(parsed.get("technical_accuracy_score"))
         clarity = _clamp(parsed.get("clarity_score"))
         completeness = _clamp(parsed.get("completeness_score"))
@@ -186,9 +209,20 @@ async def analyze_and_save_live_interview(
         if verdict not in ("Strong Hire", "Hire", "Lean Hire", "Needs Prep"):
             verdict = "Strong Hire" if overall >= 8.5 else "Hire" if overall >= 7 else "Lean Hire" if overall >= 5.5 else "Needs Prep"
         summary = str(parsed.get("summary") or "Completed live mock interview session.")
-        strengths = [str(s) for s in (parsed.get("strengths") or [])][:4]
-        improvements = [str(s) for s in (parsed.get("improvements") or [])][:4]
-        reviews = parsed.get("question_reviews") if isinstance(parsed.get("question_reviews"), list) else []
+        strengths = [str(s) for s in (parsed.get("strengths") or [])][:5]
+        improvements = [str(s) for s in (parsed.get("improvements") or [])][:5]
+        comm_tips = [str(s) for s in (parsed.get("communication_tips") or [])][:4]
+        raw_reviews = parsed.get("question_reviews") if isinstance(parsed.get("question_reviews"), list) else []
+        reviews = []
+        for rv in raw_reviews:
+            if isinstance(rv, dict):
+                reviews.append({
+                    "question": str(rv.get("question") or "Interview Question"),
+                    "score": _clamp(rv.get("score"), overall),
+                    "your_summary": str(rv.get("your_summary") or ""),
+                    "feedback": str(rv.get("feedback") or ""),
+                    "ideal_answer": str(rv.get("ideal_answer") or ""),
+                })
         is_ai = True
     else:
         # Clean deterministic fallback if offline
@@ -202,6 +236,7 @@ async def analyze_and_save_live_interview(
         summary = f"Completed {len(candidate_turns)} live interview turns ({total_words} words total). Provide concrete examples and complexity trade-offs to raise your score."
         strengths = ["Completed live interview conversation cleanly", "Engaged across multiple prompts"]
         improvements = ["Expand answers with trade-offs and real examples", "Quantify outcomes using the STAR structure"]
+        comm_tips = ["Aim for 120–160 words per minute with concise pauses between key points."]
         reviews = []
         is_ai = False
 
@@ -220,14 +255,18 @@ async def analyze_and_save_live_interview(
             "difficulty": difficulty,
             "provider": provider,
             "question_reviews": reviews,
+            "delivery_metrics": delivery_metrics or {},
+            "communication_tips": comm_tips,
             "transcript": messages,
         },
         feedback_json={
             "summary": summary,
             "strengths": strengths,
             "improvements": improvements,
+            "communication_tips": comm_tips,
             "word_count": sum(len(t.split()) for t in candidate_turns),
             "hire_verdict": verdict,
+            "delivery_metrics": delivery_metrics or {},
         },
         is_ai_evaluated=is_ai,
     )

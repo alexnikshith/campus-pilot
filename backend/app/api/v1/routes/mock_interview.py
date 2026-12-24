@@ -1,4 +1,4 @@
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -34,6 +34,7 @@ class LiveInterviewFinishRequest(BaseModel):
     category: str = Field(default="Mixed Full Loop", min_length=2, max_length=80)
     difficulty: str = Field(default="Medium", pattern="^(Easy|Medium|Hard)$")
     messages: List[Dict[str, str]] = Field(min_length=1)
+    delivery_metrics: Optional[Dict[str, Any]] = None
 
 router = APIRouter(prefix="/interviews", tags=["Mock Interview Simulator"])
 
@@ -95,6 +96,7 @@ async def finish_live_interview(
         category=payload.category,
         difficulty=payload.difficulty,
         messages=payload.messages,
+        delivery_metrics=payload.delivery_metrics,
     )
     return ResponseEnvelope(
         success=True,
