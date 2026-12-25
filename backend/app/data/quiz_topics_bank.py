@@ -510,8 +510,9 @@ _expanded_quiz_seeded = False
 
 def ensure_expanded_quiz_content(db: Session) -> int:
     """
-    Idempotently inserts the 6 new topic assessments & 30 questions if missing.
-    Safe to call on cold start — never duplicates existing questions or assessments.
+    Idempotently inserts the 10 expanded topic/company assessments & 50 MCQs.
+    Uses batched queries (1 SELECT fast-path, max 4 round-trips on first seed)
+    so it stays lightning fast on serverless cold starts against Neon Postgres.
     """
     global _expanded_quiz_seeded
     if _expanded_quiz_seeded:
@@ -520,22 +521,31 @@ def ensure_expanded_quiz_content(db: Session) -> int:
     created_count = 0
     now = datetime.now(timezone.utc)
     try:
-        for block in EXPANDED_TOPIC_ASSESSMENTS:
-            existing_a = db.scalar(select(Assessment).where(Assessment.title == block["title"]))
-            if existing_a:
-                continue
+        # 1 single round-trip: check which assessment titles already exist
+        existing_titles = set(db.scalars(select(Assessment.title)).all())
+        missing_blocks = [b for b in EXPANDED_TOPIC_ASSESSMENTS if b["title"] not in existing_titles]
+        if not missing_blocks:
+            _expanded_quiz_seeded = True
+            return 0
 
+        # 1 single round-trip: preload existing questions by text
+        existing_questions: Dict[str, Question] = {
+            q.question_text: q for q in db.scalars(select(Question)).all()
+        }
+
+        new_questions: List[Question] = []
+        block_question_map: Dict[str, List[Question]] = {}
+        for block in missing_blocks:
             q_objs: List[Question] = []
             for qd in block["questions"]:
-                existing_q = db.scalar(select(Question).where(Question.question_text == qd["question_text"]))
-                if existing_q:
-                    q_objs.append(existing_q)
-                else:
+                q_text = qd["question_text"]
+                q = existing_questions.get(q_text)
+                if not q:
                     q = Question(
                         subject=block["subject"],
                         topic=qd["topic"],
                         difficulty=qd["difficulty"],
-                        question_text=qd["question_text"],
+                        question_text=q_text,
                         question_type="mcq",
                         options=qd["options"],
                         correct_option=qd["correct_option"],
@@ -544,10 +554,16 @@ def ensure_expanded_quiz_content(db: Session) -> int:
                         is_active=True,
                         created_at=now,
                     )
-                    db.add(q)
-                    db.flush()
-                    q_objs.append(q)
+                    existing_questions[q_text] = q
+                    new_questions.append(q)
+                q_objs.append(q)
+            block_question_map[block["title"]] = q_objs
 
+        if new_questions:
+            db.add_all(new_questions)
+
+        new_assessments: List[tuple[Assessment, List[Question]]] = []
+        for block in missing_blocks:
             assessment = Assessment(
                 title=block["title"],
                 description=block["description"],
@@ -558,10 +574,15 @@ def ensure_expanded_quiz_content(db: Session) -> int:
                 created_at=now,
             )
             db.add(assessment)
-            db.flush()
+            new_assessments.append((assessment, block_question_map[block["title"]]))
 
+        # Single flush gets primary keys for all new questions & assessments at once
+        db.flush()
+
+        links: List[AssessmentQuestion] = []
+        for assessment, q_objs in new_assessments:
             for idx, q in enumerate(q_objs, start=1):
-                db.add(
+                links.append(
                     AssessmentQuestion(
                         assessment_id=assessment.id,
                         question_id=q.id,
@@ -569,10 +590,11 @@ def ensure_expanded_quiz_content(db: Session) -> int:
                         marks=1,
                     )
                 )
-            created_count += 1
+        if links:
+            db.add_all(links)
 
-        if created_count > 0:
-            db.commit()
+        db.commit()
+        created_count = len(new_assessments)
         _expanded_quiz_seeded = True
     except Exception as exc:
         import logging

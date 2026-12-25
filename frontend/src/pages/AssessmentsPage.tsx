@@ -253,19 +253,24 @@ export const AssessmentsPage: React.FC = () => {
               />
             </div>
 
-            <div className="flex items-center gap-1 text-xs">
-              {['all', 'diagnostic', 'subject_mock'].map((t) => (
+            <div className="flex items-center gap-1 text-xs shrink-0">
+              {[
+                { id: 'all', label: 'All' },
+                { id: 'diagnostic', label: 'Diagnostic' },
+                { id: 'subject_mock', label: 'Subject Mocks' },
+                { id: 'company_mock', label: 'Company Mocks' },
+              ].map((item) => (
                 <button
-                  key={t}
+                  key={item.id}
                   type="button"
-                  onClick={() => setSelectedType(t)}
-                  className={`px-3 py-1 rounded-lg font-medium transition-colors ${
-                    selectedType === t
-                      ? 'bg-slate-800 text-brand-400 border border-slate-700'
-                      : 'text-slate-400 hover:text-slate-200'
+                  onClick={() => setSelectedType(item.id)}
+                  className={`px-3 py-1 rounded-lg font-medium whitespace-nowrap transition-colors ${
+                    selectedType === item.id
+                      ? 'bg-brand-50 text-brand-400 border border-brand-300 font-semibold'
+                      : 'text-slate-400 hover:text-slate-200 border border-transparent'
                   }`}
                 >
-                  {t === 'all' ? 'All' : t === 'diagnostic' ? 'Diagnostic' : 'Subject Mocks'}
+                  {item.label}
                 </button>
               ))}
             </div>
