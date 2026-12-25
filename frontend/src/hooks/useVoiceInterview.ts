@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { interviewService } from '../services/platformService';
 
 const FILLER_PATTERNS: { label: string; regex: RegExp }[] = [
   { label: 'um', regex: /\bum+\b/gi },
@@ -37,20 +38,46 @@ export function stripMarkdownForSpeech(text: string): string {
 export function useSpeechRecognition(onTranscriptAppend: (text: string) => void) {
   const [supported, setSupported] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const [mode, setMode] = useState<'browser' | 'whisper'>('browser');
   const [interimText, setInterimText] = useState('');
   const [error, setError] = useState<string | null>(null);
+
   const recognitionRef = useRef<any>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
   const wantRecordingRef = useRef(false);
+  const forceWhisperRef = useRef(false);
   const callbackRef = useRef(onTranscriptAppend);
 
   useEffect(() => {
     callbackRef.current = onTranscriptAppend;
   }, [onTranscriptAppend]);
 
+  const stopAudioStream = useCallback(() => {
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+      mediaStreamRef.current = null;
+    }
+  }, []);
+
   useEffect(() => {
     const w = window as any;
     const SR = w.SpeechRecognition || w.webkitSpeechRecognition;
-    setSupported(Boolean(SR));
+    const canMediaRecord =
+      typeof navigator !== 'undefined' &&
+      Boolean(navigator.mediaDevices?.getUserMedia) &&
+      typeof MediaRecorder !== 'undefined';
+
+    // Brave strips Google's cloud speech API key so SpeechRecognition fails with "network".
+    const isBrave = typeof navigator !== 'undefined' && Boolean((navigator as any).brave);
+    if (!SR || isBrave) {
+      forceWhisperRef.current = true;
+      setMode('whisper');
+    }
+
+    setSupported(Boolean(SR || canMediaRecord));
     return () => {
       wantRecordingRef.current = false;
       try {
@@ -58,15 +85,102 @@ export function useSpeechRecognition(onTranscriptAppend: (text: string) => void)
       } catch {
         // ignore cleanup errors
       }
+      try {
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+          mediaRecorderRef.current.stop();
+        }
+      } catch {
+        // ignore
+      }
+      stopAudioStream();
     };
-  }, []);
+  }, [stopAudioStream]);
+
+  const startWhisperRecording = useCallback(async () => {
+    setError(null);
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setError('Audio recording is not supported in this browser. Please type your answer.');
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+      audioChunksRef.current = [];
+
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
+        : MediaRecorder.isTypeSupported('audio/webm')
+          ? 'audio/webm'
+          : '';
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
+
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) {
+          audioChunksRef.current.push(e.data);
+        }
+      };
+
+      recorder.onstop = async () => {
+        stopAudioStream();
+        const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        audioChunksRef.current = [];
+        if (blob.size < 200) {
+          return;
+        }
+        setIsTranscribing(true);
+        setInterimText('Transcribing your voice with AI...');
+        try {
+          const ext = (recorder.mimeType || '').includes('mp4') ? 'mp4' : 'webm';
+          const result = await interviewService.transcribeAudio(blob, `answer.${ext}`);
+          if (result.text && result.text.trim()) {
+            callbackRef.current(result.text.trim());
+          } else {
+            setError('No clear speech detected. Please speak closer to the mic and try again.');
+          }
+        } catch (err: any) {
+          const detail =
+            err?.response?.data?.detail ||
+            'Voice transcription failed. Please try again or type your answer.';
+          setError(detail);
+        } finally {
+          setIsTranscribing(false);
+          setInterimText('');
+        }
+      };
+
+      mediaRecorderRef.current = recorder;
+      setMode('whisper');
+      wantRecordingRef.current = true;
+      setIsRecording(true);
+      setInterimText('Recording audio — click Stop when finished speaking.');
+      recorder.start(250);
+    } catch (err: any) {
+      stopAudioStream();
+      const name = err?.name || '';
+      if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        setError('No microphone detected on this device. Please type your answer.');
+      } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+        setError('Microphone is in use by another app. Close it and retry.');
+      } else if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        setError('Microphone permission denied. Allow Microphone in your browser site settings.');
+      } else {
+        setError('Could not access microphone.');
+      }
+      setIsRecording(false);
+      wantRecordingRef.current = false;
+    }
+  }, [stopAudioStream]);
 
   const startRecording = useCallback(() => {
     setError(null);
     const w = window as any;
     const SR = w.SpeechRecognition || w.webkitSpeechRecognition;
-    if (!SR) {
-      setError('Voice recognition is not supported in this browser. Try Chrome or Edge, or type your answer.');
+
+    if (forceWhisperRef.current || !SR) {
+      void startWhisperRecording();
       return;
     }
 
@@ -77,6 +191,7 @@ export function useSpeechRecognition(onTranscriptAppend: (text: string) => void)
       recognition.lang = 'en-US';
 
       recognition.onstart = () => {
+        setMode('browser');
         setIsRecording(true);
         setInterimText('');
       };
@@ -104,16 +219,25 @@ export function useSpeechRecognition(onTranscriptAppend: (text: string) => void)
           setError('Microphone permission denied. Click the lock/site-settings icon in the address bar and allow Microphone.');
           wantRecordingRef.current = false;
           setIsRecording(false);
-        } else if (event.error === 'service-not-allowed') {
-          setError('Speech recognition service is blocked by this browser. Try Chrome or Edge, or type your answer.');
+        } else if (event.error === 'network' || event.error === 'service-not-allowed') {
+          // Seamlessly fall back to Groq Whisper recording (fixes Brave & restricted browsers!)
+          forceWhisperRef.current = true;
           wantRecordingRef.current = false;
+          try {
+            recognition.stop();
+          } catch {
+            // ignore
+          }
           setIsRecording(false);
+          setInterimText('');
+          void startWhisperRecording();
         } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
           setError(`Mic error: ${event.error}`);
         }
       };
 
       recognition.onend = () => {
+        if (forceWhisperRef.current) return;
         setInterimText('');
         if (wantRecordingRef.current) {
           try {
@@ -131,11 +255,10 @@ export function useSpeechRecognition(onTranscriptAppend: (text: string) => void)
       wantRecordingRef.current = true;
       recognition.start();
     } catch {
-      setError('Could not start microphone recording.');
-      setIsRecording(false);
-      wantRecordingRef.current = false;
+      forceWhisperRef.current = true;
+      void startWhisperRecording();
     }
-  }, []);
+  }, [startWhisperRecording]);
 
   const stopRecording = useCallback(() => {
     wantRecordingRef.current = false;
@@ -146,11 +269,20 @@ export function useSpeechRecognition(onTranscriptAppend: (text: string) => void)
     } catch {
       // ignore
     }
+    try {
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop();
+      }
+    } catch {
+      // ignore
+    }
   }, []);
 
   return {
     supported,
     isRecording,
+    isTranscribing,
+    mode,
     interimText,
     error,
     startRecording,

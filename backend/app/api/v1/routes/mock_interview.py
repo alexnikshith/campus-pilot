@@ -1,9 +1,11 @@
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, Query, status
+import httpx
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_active_user
+from app.core.config import settings
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.common import ResponseEnvelope
@@ -68,6 +70,71 @@ def get_interview_history(
 ):
     history = mock_interview_service.get_history(db, current_user)
     return ResponseEnvelope(success=True, data=history, message="Mock interview history retrieved")
+
+
+@router.post("/transcribe", response_model=ResponseEnvelope[dict])
+async def transcribe_interview_audio(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_active_user),
+):
+    api_key = (settings.GROQ_API_KEY or "").strip()
+    if not api_key:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Voice transcription service is not configured (missing GROQ_API_KEY).",
+        )
+
+    audio_bytes = await file.read()
+    if not audio_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Empty audio recording.",
+        )
+    if len(audio_bytes) > 10 * 1024 * 1024:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="Audio recording is too large (max 10 MB).",
+        )
+
+    filename = file.filename or "answer.webm"
+    content_type = file.content_type or "audio/webm"
+
+    try:
+        async with httpx.AsyncClient(timeout=25.0) as client:
+            resp = await client.post(
+                "https://api.groq.com/openai/v1/audio/transcriptions",
+                headers={"Authorization": f"Bearer {api_key}"},
+                files={"file": (filename, audio_bytes, content_type)},
+                data={
+                    "model": "whisper-large-v3-turbo",
+                    "language": "en",
+                    "response_format": "json",
+                },
+            )
+    except httpx.TimeoutException:
+        raise HTTPException(
+            status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+            detail="Transcription timed out. Please try a shorter recording.",
+        )
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Could not reach transcription service.",
+        )
+
+    if resp.status_code != 200:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Voice transcription failed. Please try again or type your answer.",
+        )
+
+    payload = resp.json()
+    text = str(payload.get("text") or "").strip()
+    return ResponseEnvelope(
+        success=True,
+        data={"text": text, "provider": "groq-whisper"},
+        message="Audio transcribed successfully",
+    )
 
 
 @router.post("/live/turn", response_model=ResponseEnvelope[dict])

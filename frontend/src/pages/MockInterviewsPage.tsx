@@ -691,24 +691,38 @@ export const MockInterviewsPage: React.FC = () => {
                 <div className="flex items-end gap-2">
                   <button
                     type="button"
-                    disabled={thinking || !speech.supported}
+                    disabled={thinking || speech.isTranscribing || !speech.supported}
                     onClick={() => (speech.isRecording ? speech.stopRecording() : speech.startRecording())}
                     className={`h-10 px-3 rounded-xl border text-xs font-semibold flex items-center gap-1.5 shrink-0 transition-all ${
                       speech.isRecording
                         ? 'bg-rose-600 text-white border-rose-600 animate-pulse shadow-sm'
-                        : 'bg-white text-brand-400 border-brand-300 hover:bg-brand-50'
-                    } disabled:opacity-50`}
+                        : speech.isTranscribing
+                          ? 'bg-brand-50 text-brand-400 border-brand-300'
+                          : 'bg-white text-brand-400 border-brand-300 hover:bg-brand-50'
+                    } disabled:opacity-60`}
                     title={
                       !speech.supported
-                        ? 'Voice input requires Chrome or Edge'
-                        : speech.isRecording
-                          ? 'Stop recording'
-                          : 'Record spoken answer'
+                        ? 'Voice input is not supported in this browser'
+                        : speech.isTranscribing
+                          ? 'Transcribing your recorded audio...'
+                          : speech.isRecording
+                            ? 'Stop recording & transcribe'
+                            : speech.mode === 'whisper'
+                              ? 'Record voice answer (AI Whisper)'
+                              : 'Record spoken answer'
                     }
                     aria-label={speech.isRecording ? 'Stop recording' : 'Start voice recording'}
                   >
-                    {speech.isRecording ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-                    <span className="hidden sm:inline">{speech.isRecording ? 'Stop' : 'Speak'}</span>
+                    {speech.isTranscribing ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : speech.isRecording ? (
+                      <MicOff className="w-4 h-4" />
+                    ) : (
+                      <Mic className="w-4 h-4" />
+                    )}
+                    <span className="hidden sm:inline">
+                      {speech.isTranscribing ? 'Transcribing...' : speech.isRecording ? 'Stop' : 'Speak'}
+                    </span>
                   </button>
 
                   <textarea
@@ -721,11 +735,15 @@ export const MockInterviewsPage: React.FC = () => {
                       }
                     }}
                     rows={2}
-                    disabled={thinking}
+                    disabled={thinking || speech.isTranscribing}
                     placeholder={
-                      speech.isRecording
-                        ? 'Speaking... your live transcript will appear here.'
-                        : 'Click Speak to record your voice or type your answer (Enter to send)...'
+                      speech.isTranscribing
+                        ? 'Transcribing your voice with Groq Whisper AI...'
+                        : speech.isRecording
+                          ? speech.mode === 'whisper'
+                            ? 'Recording audio... click Stop to transcribe automatically.'
+                            : 'Speaking... your live transcript will appear here.'
+                          : 'Click Speak to record your voice or type your answer (Enter to send)...'
                     }
                     className="flex-1 rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2 text-xs text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-brand-400 resize-none"
                   />
@@ -735,7 +753,7 @@ export const MockInterviewsPage: React.FC = () => {
                     variant="primary"
                     size="sm"
                     isLoading={thinking}
-                    disabled={(!answer.trim() && !speech.interimText.trim()) || thinking}
+                    disabled={(!answer.trim() && !speech.interimText.trim()) || thinking || speech.isTranscribing}
                     leftIcon={<Send className="w-3.5 h-3.5" />}
                   >
                     Send

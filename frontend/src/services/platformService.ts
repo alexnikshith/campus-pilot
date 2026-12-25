@@ -155,6 +155,15 @@ export const interviewService = {
   async remove(id: number): Promise<void> {
     await apiClient.delete(`/interviews/${id}`);
   },
+  async transcribeAudio(blob: Blob, filename = 'answer.webm'): Promise<{ text: string; provider: string }> {
+    const fd = new FormData();
+    fd.append('file', blob, filename);
+    const res = await apiClient.post<ApiResponse<{ text: string; provider: string }>>('/interviews/transcribe', fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 30000,
+    });
+    return res.data.data;
+  },
   async liveTurn(payload: {
     role: string;
     category: string;
