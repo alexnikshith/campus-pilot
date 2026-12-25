@@ -33,6 +33,21 @@ export const OpportunitiesPage: React.FC = () => {
   const [verifiedOnly, setVerifiedOnly] = useState(true);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [verifyReport, setVerifyReport] = useState<{
+    total_checked: number;
+    active: number;
+    expired_removed: number;
+    unchecked: number;
+    verified_at: string;
+  } | null>(() => {
+    try {
+      const raw = localStorage.getItem('pp_opp_verify_report');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
 
   // Admin / Staff post verified opportunity modal
   const [showPost, setShowPost] = useState(false);
@@ -90,6 +105,27 @@ export const OpportunitiesPage: React.FC = () => {
       toastError(err?.message || 'Could not sync live career feeds right now.');
     } finally {
       setSyncing(false);
+    }
+  };
+
+  const handleVerifyActive = async () => {
+    setVerifying(true);
+    try {
+      const report = await opportunityService.verifyActive();
+      setVerifyReport(report);
+      try {
+        localStorage.setItem('pp_opp_verify_report', JSON.stringify(report));
+      } catch {
+        // ignore storage quota errors
+      }
+      toastSuccess(
+        `Verified ${report.total_checked} jobs: ${report.active} active, ${report.expired_removed} expired removed.`
+      );
+      await loadData();
+    } catch (err: any) {
+      toastError(err?.message || 'Could not verify job links right now.');
+    } finally {
+      setVerifying(false);
     }
   };
 
@@ -172,6 +208,15 @@ export const OpportunitiesPage: React.FC = () => {
           <Button
             variant="outline"
             size="sm"
+            isLoading={verifying}
+            leftIcon={<ShieldCheck className="w-3.5 h-3.5" />}
+            onClick={handleVerifyActive}
+          >
+            Verify Active Links
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
             isLoading={syncing}
             leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
             onClick={handleSyncLive}
@@ -190,6 +235,37 @@ export const OpportunitiesPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* Live Verification Status Bar */}
+      {(verifying || verifyReport) && (
+        <div className="px-4 py-2.5 rounded-xl bg-white border border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs shadow-xs">
+          {verifying ? (
+            <div className="flex items-center gap-2 text-brand-400 font-semibold">
+              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+              Checking live HTTP status &amp; deadlines across all verified job links...
+            </div>
+          ) : verifyReport ? (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span className="font-semibold text-slate-100">
+                  Link Verification Report:
+                </span>
+                <Badge variant="success">{verifyReport.active} Active</Badge>
+                <Badge variant={verifyReport.expired_removed > 0 ? 'danger' : 'outline'}>
+                  {verifyReport.expired_removed} Expired Removed
+                </Badge>
+                {verifyReport.unchecked > 0 && (
+                  <Badge variant="warning">{verifyReport.unchecked} Unchecked</Badge>
+                )}
+              </div>
+              <span className="text-[11px] text-slate-400">
+                Last checked: {new Date(verifyReport.verified_at).toLocaleString()}
+              </span>
+            </>
+          ) : null}
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">

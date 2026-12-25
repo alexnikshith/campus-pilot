@@ -329,6 +329,24 @@ export const opportunityService = {
     );
     return res.data.data;
   },
+  async verifyActive(): Promise<{
+    total_checked: number;
+    active: number;
+    expired_removed: number;
+    unchecked: number;
+    verified_at: string;
+  }> {
+    const res = await apiClient.post<
+      ApiResponse<{
+        total_checked: number;
+        active: number;
+        expired_removed: number;
+        unchecked: number;
+        verified_at: string;
+      }>
+    >('/opportunities/verify-active', {}, { timeout: 45000 });
+    return res.data.data;
+  },
   async create(payload: {
     category: string;
     company_name: string;

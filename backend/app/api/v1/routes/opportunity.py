@@ -12,7 +12,11 @@ from app.schemas.opportunity import (
     OpportunityCreateRequest,
     OpportunityResponse,
 )
-from app.services.live_jobs_service import ensure_official_portals, sync_live_jobs_from_career_feeds
+from app.services.live_jobs_service import (
+    ensure_official_portals,
+    sync_live_jobs_from_career_feeds,
+    verify_active_opportunities,
+)
 from app.services.opportunity_service import opportunity_service
 
 router = APIRouter(prefix="/opportunities", tags=["Universal Opportunity Hub"])
@@ -51,6 +55,22 @@ async def sync_live_verified_jobs(
         success=True,
         data=result,
         message=f"Synced {result['added']} new verified open jobs from live career feeds",
+    )
+
+
+@router.post("/verify-active", response_model=ResponseEnvelope[dict])
+async def verify_opportunities_active(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    result = await verify_active_opportunities(db)
+    return ResponseEnvelope(
+        success=True,
+        data=result,
+        message=(
+            f"Verified {result['total_checked']} jobs: "
+            f"{result['active']} active, {result['expired_removed']} expired removed"
+        ),
     )
 
 

@@ -2,11 +2,12 @@
 Verified Career Portals & Live Open Job Feed Sync.
 Only inserts verified, active opportunities with valid HTTPS official application URLs.
 """
+import asyncio
 from datetime import datetime, timedelta, timezone
 import html
 import logging
 import re
-from typing import Dict, List
+from typing import Any, Dict, List
 
 import httpx
 from sqlalchemy import select
@@ -239,6 +240,82 @@ def ensure_official_portals(db: Session) -> int:
     except Exception:
         db.rollback()
     return created
+
+
+async def _check_url_status(client: httpx.AsyncClient, url: str) -> str:
+    """Returns 'active', 'expired', or 'unchecked'."""
+    if not url or not url.startswith(("https://", "http://")):
+        return "expired"
+    headers = {"User-Agent": "Mozilla/5.0 (compatible; PlacementPilotLinkChecker/1.0)"}
+    try:
+        resp = await client.head(url, follow_redirects=True, headers=headers)
+        if resp.status_code in (405, 501):
+            resp = await client.get(url, follow_redirects=True, headers=headers)
+        if resp.status_code in (404, 410):
+            return "expired"
+        if resp.status_code < 400 or resp.status_code in (401, 403, 429):
+            return "active"
+        return "unchecked"
+    except Exception:
+        return "unchecked"
+
+
+async def verify_active_opportunities(db: Session) -> Dict[str, Any]:
+    """
+    Concurrently verifies all currently marked 'verified' opportunities.
+    Marks dead/removed links (HTTP 404/410) or past-deadline listings as 'expired'
+    so students only see active jobs.
+    """
+    ensure_official_portals(db)
+    now = datetime.now(timezone.utc)
+    rows = db.scalars(
+        select(Opportunity).where(Opportunity.verification_status == "verified")
+    ).all()
+
+    expired_removed = 0
+    to_check: List[Opportunity] = []
+    for opp in rows:
+        deadline = opp.deadline
+        if deadline is not None:
+            if deadline.tzinfo is None:
+                deadline = deadline.replace(tzinfo=timezone.utc)
+            if deadline < now:
+                opp.verification_status = "expired"
+                expired_removed += 1
+                continue
+        to_check.append(opp)
+
+    semaphore = asyncio.Semaphore(6)
+
+    async def _bounded_check(client: httpx.AsyncClient, opp: Opportunity) -> tuple[Opportunity, str]:
+        async with semaphore:
+            status = await _check_url_status(client, opp.application_url)
+            return opp, status
+
+    active = 0
+    unchecked = 0
+    async with httpx.AsyncClient(timeout=6.0) as client:
+        results = await asyncio.gather(*[_bounded_check(client, opp) for opp in to_check])
+
+    for opp, url_status in results:
+        if url_status == "expired":
+            opp.verification_status = "expired"
+            expired_removed += 1
+        elif url_status == "active":
+            active += 1
+        else:
+            unchecked += 1
+
+    if expired_removed > 0:
+        db.commit()
+
+    return {
+        "total_checked": len(rows),
+        "active": active,
+        "expired_removed": expired_removed,
+        "unchecked": unchecked,
+        "verified_at": now.isoformat(),
+    }
 
 
 async def sync_live_jobs_from_career_feeds(db: Session) -> Dict[str, int]:

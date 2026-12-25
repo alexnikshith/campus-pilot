@@ -39,64 +39,66 @@ export function useSpeechRecognition(onTranscriptAppend: (text: string) => void)
   const [supported, setSupported] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
-  const [mode, setMode] = useState<'browser' | 'whisper'>('browser');
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [audioLevel, setAudioLevel] = useState(0);
   const [interimText, setInterimText] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const recognitionRef = useRef<any>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
-  const wantRecordingRef = useRef(false);
-  const forceWhisperRef = useRef(false);
+  const timerRef = useRef<number | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const rafRef = useRef<number | null>(null);
   const callbackRef = useRef(onTranscriptAppend);
 
   useEffect(() => {
     callbackRef.current = onTranscriptAppend;
   }, [onTranscriptAppend]);
 
+  const stopMeter = useCallback(() => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    if (timerRef.current !== null) {
+      window.clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
+    setAudioLevel(0);
+  }, []);
+
   const stopAudioStream = useCallback(() => {
+    stopMeter();
     if (mediaStreamRef.current) {
       mediaStreamRef.current.getTracks().forEach((t) => t.stop());
       mediaStreamRef.current = null;
     }
-  }, []);
+  }, [stopMeter]);
 
   useEffect(() => {
-    const w = window as any;
-    const SR = w.SpeechRecognition || w.webkitSpeechRecognition;
-    const canMediaRecord =
+    const canRecord =
       typeof navigator !== 'undefined' &&
       Boolean(navigator.mediaDevices?.getUserMedia) &&
       typeof MediaRecorder !== 'undefined';
-
-    // Brave strips Google's cloud speech API key so SpeechRecognition fails with "network".
-    const isBrave = typeof navigator !== 'undefined' && Boolean((navigator as any).brave);
-    if (!SR || isBrave) {
-      forceWhisperRef.current = true;
-      setMode('whisper');
-    }
-
-    setSupported(Boolean(SR || canMediaRecord));
+    setSupported(canRecord);
     return () => {
-      wantRecordingRef.current = false;
-      try {
-        recognitionRef.current?.stop();
-      } catch {
-        // ignore cleanup errors
-      }
       try {
         if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
           mediaRecorderRef.current.stop();
         }
       } catch {
-        // ignore
+        // ignore cleanup errors
       }
       stopAudioStream();
     };
   }, [stopAudioStream]);
 
-  const startWhisperRecording = useCallback(async () => {
+  const startRecording = useCallback(async () => {
     setError(null);
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       setError('Audio recording is not supported in this browser. Please type your answer.');
@@ -104,9 +106,42 @@ export function useSpeechRecognition(onTranscriptAppend: (text: string) => void)
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // Request microphone permission immediately on click — then record uninterrupted with MediaRecorder.
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
       mediaStreamRef.current = stream;
       audioChunksRef.current = [];
+
+      // Live audio level meter so the user sees their mic picking up voice in real time
+      try {
+        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          const source = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 256;
+          source.connect(analyser);
+          const data = new Uint8Array(analyser.frequencyBinCount);
+          audioCtxRef.current = ctx;
+
+          const tick = () => {
+            analyser.getByteFrequencyData(data);
+            let sum = 0;
+            for (let i = 0; i < data.length; i += 1) sum += data[i];
+            const avg = sum / data.length;
+            setAudioLevel(Math.min(100, Math.round((avg / 100) * 100)));
+            rafRef.current = requestAnimationFrame(tick);
+          };
+          rafRef.current = requestAnimationFrame(tick);
+        }
+      } catch {
+        // level meter is optional
+      }
 
       const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
         ? 'audio/webm;codecs=opus'
@@ -130,12 +165,14 @@ export function useSpeechRecognition(onTranscriptAppend: (text: string) => void)
         const baseType = (recorder.mimeType || 'audio/webm').split(';')[0].trim() || 'audio/webm';
         const blob = new Blob(audioChunksRef.current, { type: baseType });
         audioChunksRef.current = [];
+        setRecordingSeconds(0);
+
         if (blob.size < 250) {
-          setError('Recording was too short. Hold Speak and talk for at least 1 second before clicking Stop.');
+          setError('Recording was too short. Click Speak and talk for at least 1 second before clicking Stop.');
           return;
         }
         setIsTranscribing(true);
-        setInterimText('Transcribing your voice with AI...');
+        setInterimText('Transcribing your recorded audio with AI...');
         try {
           const ext = baseType.includes('mp4') ? 'mp4' : baseType.includes('ogg') ? 'ogg' : 'webm';
           const result = await interviewService.transcribeAudio(blob, `answer.${ext}`);
@@ -157,138 +194,53 @@ export function useSpeechRecognition(onTranscriptAppend: (text: string) => void)
       };
 
       mediaRecorderRef.current = recorder;
-      setMode('whisper');
-      wantRecordingRef.current = true;
+      setRecordingSeconds(0);
       setIsRecording(true);
-      setInterimText('Recording audio — click Stop when finished speaking.');
-      // Start without small timeslice so Chromium/Brave writes a single complete WebM header.
+      setInterimText('Recording uninterrupted — click Stop when finished speaking.');
       recorder.start();
+
+      timerRef.current = window.setInterval(() => {
+        setRecordingSeconds((prev) => prev + 1);
+      }, 1000);
     } catch (err: any) {
       stopAudioStream();
       const name = err?.name || '';
       if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
-        setError('No microphone detected on this device. Please type your answer.');
+        setError('No microphone detected on this device. Please plug in a mic or type your answer.');
       } else if (name === 'NotReadableError' || name === 'TrackStartError') {
-        setError('Microphone is in use by another app. Close it and retry.');
+        setError('Microphone is in use by another app. Close it and click Speak again.');
       } else if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-        setError('Microphone permission denied. Allow Microphone in your browser site settings.');
+        setError('Microphone access was blocked. Click the tune/lock icon in the address bar, set Microphone to Allow, then click Speak again.');
       } else {
         setError('Could not access microphone.');
       }
       setIsRecording(false);
-      wantRecordingRef.current = false;
+      setRecordingSeconds(0);
     }
   }, [stopAudioStream]);
 
-  const startRecording = useCallback(() => {
-    setError(null);
-    const w = window as any;
-    const SR = w.SpeechRecognition || w.webkitSpeechRecognition;
-
-    if (forceWhisperRef.current || !SR) {
-      void startWhisperRecording();
-      return;
-    }
-
-    try {
-      const recognition = new SR();
-      recognition.continuous = true;
-      recognition.interimResults = true;
-      recognition.lang = 'en-US';
-
-      recognition.onstart = () => {
-        setMode('browser');
-        setIsRecording(true);
-        setInterimText('');
-      };
-
-      recognition.onresult = (event: any) => {
-        let finalChunk = '';
-        let interimChunk = '';
-        for (let i = event.resultIndex; i < event.results.length; i += 1) {
-          const result = event.results[i];
-          const transcript = result[0]?.transcript || '';
-          if (result.isFinal) {
-            finalChunk += transcript + ' ';
-          } else {
-            interimChunk += transcript;
-          }
-        }
-        if (finalChunk.trim()) {
-          callbackRef.current(finalChunk.trim());
-        }
-        setInterimText(interimChunk.trim());
-      };
-
-      recognition.onerror = (event: any) => {
-        if (event.error === 'not-allowed') {
-          setError('Microphone permission denied. Click the lock/site-settings icon in the address bar and allow Microphone.');
-          wantRecordingRef.current = false;
-          setIsRecording(false);
-        } else if (event.error === 'network' || event.error === 'service-not-allowed') {
-          // Seamlessly fall back to Groq Whisper recording (fixes Brave & restricted browsers!)
-          forceWhisperRef.current = true;
-          wantRecordingRef.current = false;
-          try {
-            recognition.stop();
-          } catch {
-            // ignore
-          }
-          setIsRecording(false);
-          setInterimText('');
-          void startWhisperRecording();
-        } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
-          setError(`Mic error: ${event.error}`);
-        }
-      };
-
-      recognition.onend = () => {
-        if (forceWhisperRef.current) return;
-        setInterimText('');
-        if (wantRecordingRef.current) {
-          try {
-            recognition.start();
-          } catch {
-            setIsRecording(false);
-            wantRecordingRef.current = false;
-          }
-        } else {
-          setIsRecording(false);
-        }
-      };
-
-      recognitionRef.current = recognition;
-      wantRecordingRef.current = true;
-      recognition.start();
-    } catch {
-      forceWhisperRef.current = true;
-      void startWhisperRecording();
-    }
-  }, [startWhisperRecording]);
-
   const stopRecording = useCallback(() => {
-    wantRecordingRef.current = false;
     setIsRecording(false);
     setInterimText('');
-    try {
-      recognitionRef.current?.stop();
-    } catch {
-      // ignore
-    }
+    stopMeter();
     try {
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
         mediaRecorderRef.current.stop();
+      } else {
+        stopAudioStream();
       }
     } catch {
-      // ignore
+      stopAudioStream();
     }
-  }, []);
+  }, [stopAudioStream, stopMeter]);
 
   return {
     supported,
     isRecording,
     isTranscribing,
-    mode,
+    recordingSeconds,
+    audioLevel,
+    mode: 'whisper' as const,
     interimText,
     error,
     startRecording,

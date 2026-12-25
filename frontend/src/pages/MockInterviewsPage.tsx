@@ -696,9 +696,26 @@ export const MockInterviewsPage: React.FC = () => {
                     </button>
                   </div>
                 )}
-                {speech.interimText && (
+                {speech.isRecording && (
+                  <div className="flex items-center gap-3 px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-xs">
+                    <span className="w-2.5 h-2.5 rounded-full bg-rose-600 animate-pulse shrink-0" />
+                    <span className="font-bold text-rose-700 shrink-0 font-mono">
+                      REC {formatSeconds(speech.recordingSeconds)}
+                    </span>
+                    <div className="flex-1 h-2 bg-rose-200/70 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-rose-600 rounded-full transition-all duration-100"
+                        style={{ width: `${Math.max(8, speech.audioLevel)}%` }}
+                      />
+                    </div>
+                    <span className="text-[11px] text-rose-600 font-medium hidden sm:inline shrink-0">
+                      Recording uninterrupted
+                    </span>
+                  </div>
+                )}
+                {!speech.isRecording && speech.interimText && (
                   <p className="text-[11px] text-brand-400 italic px-1 truncate">
-                    Hearing: &ldquo;{speech.interimText}&rdquo;
+                    {speech.interimText}
                   </p>
                 )}
                 <div className="flex items-end gap-2">
