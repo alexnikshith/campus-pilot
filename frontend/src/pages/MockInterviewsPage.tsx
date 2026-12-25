@@ -683,6 +683,19 @@ export const MockInterviewsPage: React.FC = () => {
               </div>
             ) : (
               <form onSubmit={handleSendAnswer} className="p-3 bg-white border-t border-slate-800 space-y-2 shrink-0">
+                {speech.error && (
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5">
+                    <span>{speech.error}</span>
+                    <button
+                      type="button"
+                      onClick={speech.clearError}
+                      className="text-rose-500 hover:text-rose-700 font-bold shrink-0"
+                      aria-label="Dismiss voice error"
+                    >
+                      ×
+                    </button>
+                  </div>
+                )}
                 {speech.interimText && (
                   <p className="text-[11px] text-brand-400 italic px-1 truncate">
                     Hearing: &ldquo;{speech.interimText}&rdquo;

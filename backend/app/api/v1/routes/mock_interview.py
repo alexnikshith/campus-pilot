@@ -96,44 +96,63 @@ async def transcribe_interview_audio(
             detail="Audio recording is too large (max 10 MB).",
         )
 
-    filename = file.filename or "answer.webm"
-    content_type = file.content_type or "audio/webm"
+    filename = (file.filename or "answer.webm").split("/")[-1]
+    raw_content_type = (file.content_type or "audio/webm").split(";")[0].strip().lower()
+    if raw_content_type not in (
+        "audio/webm",
+        "audio/mp4",
+        "audio/mpeg",
+        "audio/wav",
+        "audio/ogg",
+        "audio/flac",
+        "audio/m4a",
+        "audio/x-m4a",
+        "video/webm",
+    ):
+        raw_content_type = "audio/webm"
 
+    last_error = ""
     try:
         async with httpx.AsyncClient(timeout=25.0) as client:
-            resp = await client.post(
-                "https://api.groq.com/openai/v1/audio/transcriptions",
-                headers={"Authorization": f"Bearer {api_key}"},
-                files={"file": (filename, audio_bytes, content_type)},
-                data={
-                    "model": "whisper-large-v3-turbo",
-                    "language": "en",
-                    "response_format": "json",
-                },
-            )
+            for model_name in ("whisper-large-v3-turbo", "whisper-large-v3"):
+                resp = await client.post(
+                    "https://api.groq.com/openai/v1/audio/transcriptions",
+                    headers={"Authorization": f"Bearer {api_key}"},
+                    files={"file": (filename, audio_bytes, raw_content_type)},
+                    data={
+                        "model": model_name,
+                        "language": "en",
+                        "temperature": "0",
+                        "prompt": (
+                            "Technical software engineering mock interview answer. "
+                            "May include terms like DSA, Big-O, hash map, linked list, SQL, DBMS, OS, REST API, React, Python."
+                        ),
+                        "response_format": "json",
+                    },
+                )
+                if resp.status_code == 200:
+                    payload = resp.json()
+                    text = str(payload.get("text") or "").strip()
+                    return ResponseEnvelope(
+                        success=True,
+                        data={"text": text, "provider": f"groq-{model_name}"},
+                        message="Audio transcribed successfully",
+                    )
+                last_error = f"{model_name} HTTP {resp.status_code}: {resp.text[:160]}"
     except httpx.TimeoutException:
         raise HTTPException(
             status_code=status.HTTP_504_GATEWAY_TIMEOUT,
             detail="Transcription timed out. Please try a shorter recording.",
         )
-    except Exception:
+    except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Could not reach transcription service.",
+            detail=f"Could not reach transcription service ({type(exc).__name__}).",
         )
 
-    if resp.status_code != 200:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Voice transcription failed. Please try again or type your answer.",
-        )
-
-    payload = resp.json()
-    text = str(payload.get("text") or "").strip()
-    return ResponseEnvelope(
-        success=True,
-        data={"text": text, "provider": "groq-whisper"},
-        message="Audio transcribed successfully",
+    raise HTTPException(
+        status_code=status.HTTP_502_BAD_GATEWAY,
+        detail=f"Voice transcription failed ({last_error or 'unknown error'}). Please try again or type your answer.",
     )
 
 

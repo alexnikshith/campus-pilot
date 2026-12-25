@@ -112,7 +112,9 @@ export function useSpeechRecognition(onTranscriptAppend: (text: string) => void)
         ? 'audio/webm;codecs=opus'
         : MediaRecorder.isTypeSupported('audio/webm')
           ? 'audio/webm'
-          : '';
+          : MediaRecorder.isTypeSupported('audio/mp4')
+            ? 'audio/mp4'
+            : '';
       const recorder = mimeType
         ? new MediaRecorder(stream, { mimeType })
         : new MediaRecorder(stream);
@@ -125,15 +127,17 @@ export function useSpeechRecognition(onTranscriptAppend: (text: string) => void)
 
       recorder.onstop = async () => {
         stopAudioStream();
-        const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        const baseType = (recorder.mimeType || 'audio/webm').split(';')[0].trim() || 'audio/webm';
+        const blob = new Blob(audioChunksRef.current, { type: baseType });
         audioChunksRef.current = [];
-        if (blob.size < 200) {
+        if (blob.size < 250) {
+          setError('Recording was too short. Hold Speak and talk for at least 1 second before clicking Stop.');
           return;
         }
         setIsTranscribing(true);
         setInterimText('Transcribing your voice with AI...');
         try {
-          const ext = (recorder.mimeType || '').includes('mp4') ? 'mp4' : 'webm';
+          const ext = baseType.includes('mp4') ? 'mp4' : baseType.includes('ogg') ? 'ogg' : 'webm';
           const result = await interviewService.transcribeAudio(blob, `answer.${ext}`);
           if (result.text && result.text.trim()) {
             callbackRef.current(result.text.trim());
@@ -143,6 +147,7 @@ export function useSpeechRecognition(onTranscriptAppend: (text: string) => void)
         } catch (err: any) {
           const detail =
             err?.response?.data?.detail ||
+            err?.response?.data?.message ||
             'Voice transcription failed. Please try again or type your answer.';
           setError(detail);
         } finally {
@@ -156,7 +161,8 @@ export function useSpeechRecognition(onTranscriptAppend: (text: string) => void)
       wantRecordingRef.current = true;
       setIsRecording(true);
       setInterimText('Recording audio — click Stop when finished speaking.');
-      recorder.start(250);
+      // Start without small timeslice so Chromium/Brave writes a single complete WebM header.
+      recorder.start();
     } catch (err: any) {
       stopAudioStream();
       const name = err?.name || '';
