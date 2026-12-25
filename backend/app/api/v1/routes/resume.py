@@ -1,5 +1,6 @@
 from typing import List
 from fastapi import APIRouter, Depends, File, Form, UploadFile, status
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_active_user
@@ -9,7 +10,20 @@ from app.schemas.common import ResponseEnvelope
 from app.schemas.resume import ResumeResponse, ResumeTextAnalyzeRequest
 from app.services.resume_service import resume_service
 
+
+class ResumeReanalyzeRequest(BaseModel):
+    target_role: str = Field(min_length=2, max_length=120)
+
 router = APIRouter(prefix="/resumes", tags=["ATS Resume Rubric & Scanner"])
+
+
+@router.get("/roles", response_model=ResponseEnvelope[List[dict]])
+def list_resume_roles():
+    return ResponseEnvelope(
+        success=True,
+        data=resume_service.list_roles(),
+        message="Supported department job roles retrieved",
+    )
 
 
 @router.get("", response_model=ResponseEnvelope[List[ResumeResponse]])
@@ -40,6 +54,17 @@ def analyze_resume_text(
 ):
     result = resume_service.analyze_raw_text(db, current_user, payload)
     return ResponseEnvelope(success=True, data=result, message="Resume analyzed and ATS scorecard generated")
+
+
+@router.post("/{resume_id}/reanalyze", response_model=ResponseEnvelope[ResumeResponse])
+def reanalyze_resume(
+    resume_id: int,
+    payload: ResumeReanalyzeRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    result = resume_service.reanalyze_resume(db, current_user, resume_id, payload.target_role)
+    return ResponseEnvelope(success=True, data=result, message="Resume re-scored for selected role")
 
 
 @router.get("/{resume_id}", response_model=ResponseEnvelope[ResumeResponse])

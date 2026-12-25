@@ -29,6 +29,7 @@ import {
   NoteSummaryRecord,
   OpportunityRecord,
   ResumeRecord,
+  ResumeRoleOption,
   StudyChatMessage,
   StudyChatSendResult,
   StudyChatStatus,
@@ -111,6 +112,10 @@ export const resumeService = {
     const res = await apiClient.get<ApiResponse<ResumeRecord[]>>('/resumes');
     return res.data.data;
   },
+  async listRoles(): Promise<ResumeRoleOption[]> {
+    const res = await apiClient.get<ApiResponse<ResumeRoleOption[]>>('/resumes/roles');
+    return res.data.data;
+  },
   async uploadPdf(file: File, targetRole: string): Promise<ResumeRecord> {
     const fd = new FormData();
     fd.append('file', file);
@@ -122,6 +127,12 @@ export const resumeService = {
   },
   async analyzeText(payload: { title: string; resume_text: string; target_role: string }): Promise<ResumeRecord> {
     const res = await apiClient.post<ApiResponse<ResumeRecord>>('/resumes/analyze-text', payload);
+    return res.data.data;
+  },
+  async reanalyze(id: number, targetRole: string): Promise<ResumeRecord> {
+    const res = await apiClient.post<ApiResponse<ResumeRecord>>(`/resumes/${id}/reanalyze`, {
+      target_role: targetRole,
+    });
     return res.data.data;
   },
   async remove(id: number): Promise<void> {

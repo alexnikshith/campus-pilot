@@ -112,6 +112,12 @@ export interface CodeExecutionResult {
 }
 
 // --- Phase 10: Resume ATS ---
+export interface ResumeRoleOption {
+  department: string;
+  role: string;
+  skills: string[];
+}
+
 export interface ResumeRecord {
   id: number;
   user_id: number;
@@ -122,6 +128,11 @@ export interface ResumeRecord {
   ats_score: number | null;
   analysis_json?: {
     target_role?: string;
+    department?: string;
+    fit_verdict?: string;
+    role_skill_match_pct?: number;
+    role_required_skills?: string[];
+    extra_skills?: string[];
     word_count?: number;
     dimension_scores?: Record<string, { score: number; max: number }>;
     found_sections?: string[];
