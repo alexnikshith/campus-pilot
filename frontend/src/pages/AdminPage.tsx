@@ -172,7 +172,7 @@ export const AdminPage: React.FC = () => {
             </span>
             <h1 className="text-2xl font-bold text-slate-100 tracking-tight">Campus Admin & Oversight Console</h1>
           </div>
-          <p className="text-sm text-slate-400">Institutional metrics across PlacementPilot and all 5 Campus Super-App pillars.</p>
+          <p className="text-sm text-slate-400">Institutional metrics across CampusPilot and all 5 Campus Super-App pillars.</p>
         </div>
         <Button variant="outline" size="sm" leftIcon={<RefreshCw className="w-3.5 h-3.5" />} onClick={loadData} isLoading={loading}>
           Refresh

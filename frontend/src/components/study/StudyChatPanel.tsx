@@ -122,7 +122,7 @@ export const StudyChatPanel: React.FC<StudyChatPanelProps> = ({
           </div>
           <div className="min-w-0">
             <p className="text-xs font-bold text-slate-100 truncate">
-              {noteId ? `AI Tutor — ${noteTitle || 'Lecture Note'}` : 'PlacementPilot Live AI Tutor'}
+              {noteId ? `AI Tutor — ${noteTitle || 'Lecture Note'}` : 'CampusPilot Live AI Tutor'}
             </p>
             <p className="text-[10px] text-slate-400 truncate">
               {noteId

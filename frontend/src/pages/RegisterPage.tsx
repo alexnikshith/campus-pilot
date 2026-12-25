@@ -79,7 +79,7 @@ export const RegisterPage: React.FC = () => {
         graduation_year: gradYear,
       });
 
-      toastSuccess('Registration successful! Welcome to PlacementPilot.');
+      toastSuccess('Registration successful! Welcome to CampusPilot.');
       navigate('/dashboard', { replace: true });
     } catch (err: any) {
       toastError(err.message || 'Registration failed. Please check your information.');

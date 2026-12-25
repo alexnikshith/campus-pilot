@@ -91,7 +91,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({ isOpen, onClose }) => {
               <GraduationCap className="w-4 h-4 text-white" />
             </div>
             <span className="text-base font-bold text-slate-100 tracking-tight">
-              Placement<span className="text-brand-400">Pilot</span>
+              Campus<span className="text-brand-400">Pilot</span>
             </span>
           </div>
           <button

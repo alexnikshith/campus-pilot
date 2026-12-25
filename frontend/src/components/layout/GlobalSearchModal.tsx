@@ -266,7 +266,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
         <div className="max-h-[60vh] overflow-y-auto sidebar-scroll p-2 space-y-3">
           {allResults.length === 0 ? (
             <div className="py-10 text-center text-xs text-slate-400">
-              {loading ? 'Searching across PlacementPilot...' : `No matches found for "${query}".`}
+              {loading ? 'Searching across CampusPilot...' : `No matches found for "${query}".`}
             </div>
           ) : (
             grouped.map(([group, items]) => (

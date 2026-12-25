@@ -105,7 +105,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {!isCollapsed && (
             <div className="min-w-0 truncate">
               <span className="block text-[17px] font-extrabold tracking-tight text-slate-100 leading-none">
-                Placement<span className="text-brand-400">Pilot</span>
+                Campus<span className="text-brand-400">Pilot</span>
               </span>
               <span className="block text-[9.5px] uppercase font-bold tracking-[0.14em] text-slate-400 mt-1">
                 Campus Super-App

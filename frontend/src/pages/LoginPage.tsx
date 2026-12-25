@@ -69,7 +69,7 @@ export const LoginPage: React.FC = () => {
           <GraduationCap className="w-6 h-6 text-white" />
         </div>
         <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-100 tracking-tight">
-          Placement<span className="text-brand-400">Pilot</span>
+          Campus<span className="text-brand-400">Pilot</span>
         </h2>
         <p className="text-xs sm:text-sm text-slate-400">
           Sign in to your campus placement preparation & ecosystem portal
@@ -177,7 +177,7 @@ export const LoginPage: React.FC = () => {
       >
         <div className="space-y-3 text-xs text-slate-300 leading-relaxed">
           <p>
-            For security, PlacementPilot accounts are scoped to your campus directory. If you forgot your password, contact your campus <strong className="text-slate-100">Training & Placement Officer (TPO)</strong> or platform administrator with your registered college email.
+            For security, CampusPilot accounts are scoped to your campus directory. If you forgot your password, contact your campus <strong className="text-slate-100">Training & Placement Officer (TPO)</strong> or platform administrator with your registered college email.
           </p>
           <p>
             Once logged in, you can rotate your password anytime from <strong className="text-brand-400">Profile → Password</strong>.

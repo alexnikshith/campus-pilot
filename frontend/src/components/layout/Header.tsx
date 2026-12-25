@@ -66,7 +66,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobileNav }) => {
       case '/admin':
         return 'Campus Admin & Oversight Console';
       default:
-        return 'PlacementPilot';
+        return 'CampusPilot';
     }
   };
 
