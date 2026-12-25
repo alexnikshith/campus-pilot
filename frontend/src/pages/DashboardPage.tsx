@@ -17,11 +17,13 @@ import {
   CheckCircle2,
   Clock,
   AlertCircle,
+  Megaphone,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, Button, Badge } from '../components/ui';
 import profileService from '../services/profileService';
-import { dashboardService } from '../services/platformService';
+import { dashboardService, LiveNotificationRecord, notificationService } from '../services/platformService';
 import { ProfileCompletenessBreakdown } from '../types';
 import { DashboardSummaryRecord } from '../types/platform';
 
@@ -30,6 +32,15 @@ export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const [completeness, setCompleteness] = useState<ProfileCompletenessBreakdown | null>(null);
   const [summary, setSummary] = useState<DashboardSummaryRecord | null>(null);
+  const [announcements, setAnnouncements] = useState<LiveNotificationRecord[]>([]);
+  const [dismissedIds, setDismissedIds] = useState<number[]>(() => {
+    try {
+      const raw = sessionStorage.getItem('cp_dismissed_announcements');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
 
   useEffect(() => {
     profileService
@@ -44,7 +55,30 @@ export const DashboardPage: React.FC = () => {
       .catch(() => {
         // Silent fail on dashboard if network is offline
       });
+    notificationService
+      .list()
+      .then((res) => {
+        const onlyAnnouncements = (res.notifications || []).filter((n) => n.type === 'announcement');
+        setAnnouncements(onlyAnnouncements.slice(0, 3));
+      })
+      .catch(() => {
+        // Silent fail
+      });
   }, []);
+
+  const handleDismissAnnouncement = (id: number) => {
+    setDismissedIds((prev) => {
+      const next = [...prev, id];
+      try {
+        sessionStorage.setItem('cp_dismissed_announcements', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const visibleAnnouncements = announcements.filter((a) => !dismissedIds.includes(a.id));
 
   const placementModules = [
     {
@@ -129,6 +163,53 @@ export const DashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
+      {/* Pinned Campus Announcements from Admin Broadcasts */}
+      {visibleAnnouncements.length > 0 && (
+        <div className="space-y-2.5">
+          {visibleAnnouncements.map((ann) => (
+            <div
+              key={ann.id}
+              className="rounded-xl bg-amber-50 border border-amber-300 border-l-4 border-l-brand-400 p-4 flex items-start justify-between gap-3 shadow-xs"
+            >
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-brand-400 text-white flex items-center justify-center shrink-0 mt-0.5">
+                  <Megaphone className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-brand-50 text-brand-400 border border-brand-800">
+                      Campus Announcement
+                    </span>
+                    <span className="text-[11px] text-slate-400">
+                      by {ann.actor_name} • {new Date(ann.created_at).toLocaleString()}
+                    </span>
+                  </div>
+                  <p className="text-sm font-bold text-slate-100 mt-1">{ann.title}</p>
+                  <p className="text-xs text-slate-300 mt-0.5 leading-relaxed">{ann.message}</p>
+                  {ann.link && ann.link !== '/dashboard' && (
+                    <button
+                      type="button"
+                      onClick={() => navigate(ann.link)}
+                      className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-brand-400 hover:underline"
+                    >
+                      Open link <ArrowRight className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleDismissAnnouncement(ann.id)}
+                className="p-1 text-slate-400 hover:text-slate-100 rounded-lg shrink-0"
+                aria-label="Dismiss announcement"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* 1. Hero Welcome & Readiness Overview */}
       <div className="relative overflow-hidden rounded-xl bg-white border border-slate-800 border-t-4 border-t-brand-400 shadow-sm p-6 sm:p-8">
         <div className="relative z-10 max-w-3xl space-y-4">
