@@ -3,13 +3,18 @@ import {
   Briefcase,
   Database,
   HelpCircle,
+  Megaphone,
   Plus,
   RefreshCw,
   Search,
+  Send,
   ShieldCheck,
-  ShieldOff,
   ShoppingBag,
+  Trash2,
+  UserCheck,
   Users,
+  UserX,
+  Wrench,
 } from 'lucide-react';
 import { Badge, Button, Card, CardContent, Input, Modal, Skeleton } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
@@ -24,7 +29,14 @@ const SUBJECTS = [
   'Computer Networks',
   'Programming Fundamentals',
   'Aptitude',
+  'System Design',
+  'SQL & Databases',
+  'OOP & Design Patterns',
+  'ECE & Embedded',
+  'EEE & Power Systems',
 ];
+
+type AdminTab = 'overview' | 'announcements' | 'tickets' | 'marketplace' | 'opportunities' | 'questions';
 
 export const AdminPage: React.FC = () => {
   const { user } = useAuth();
@@ -32,15 +44,25 @@ export const AdminPage: React.FC = () => {
   const allowed = user?.role === 'admin' || user?.role === 'campus_staff';
   const isFullAdmin = user?.role === 'admin';
 
-  const [tab, setTab] = useState<'overview' | 'marketplace' | 'opportunities' | 'questions'>('overview');
+  const [tab, setTab] = useState<AdminTab>('overview');
   const [stats, setStats] = useState<AdminStatsRecord | null>(null);
   const [users, setUsers] = useState<any[]>([]);
   const [userSearch, setUserSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState<'all' | 'admin' | 'campus_staff' | 'student' | 'suspended'>('all');
   const [updatingUserId, setUpdatingUserId] = useState<number | null>(null);
-  const [confirmDemote, setConfirmDemote] = useState<any | null>(null);
+  const [confirmDeleteUser, setConfirmDeleteUser] = useState<any | null>(null);
+
   const [items, setItems] = useState<any[]>([]);
   const [opportunities, setOpportunities] = useState<OpportunityRecord[]>([]);
+  const [tickets, setTickets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Broadcast announcement state
+  const [bTitle, setBTitle] = useState('');
+  const [bMessage, setBMessage] = useState('');
+  const [bAudience, setBAudience] = useState<'all' | 'student' | 'staff_admin'>('all');
+  const [bLink, setBLink] = useState('/dashboard');
+  const [sendingBroadcast, setSendingBroadcast] = useState(false);
 
   // Add Question form state
   const [qSubject, setQSubject] = useState(SUBJECTS[0]);
@@ -60,16 +82,18 @@ export const AdminPage: React.FC = () => {
     if (!allowed) return;
     setLoading(true);
     try {
-      const [st, us, mk, opps] = await Promise.all([
+      const [st, us, mk, opps, tks] = await Promise.all([
         adminService.getStats(),
         adminService.getUsers(),
         adminService.getMarketplaceQueue(),
         opportunityService.list().catch(() => []),
+        adminService.getTickets().catch(() => []),
       ]);
       setStats(st);
       setUsers(us);
       setItems(mk);
       setOpportunities(opps);
+      setTickets(tks);
     } catch {
       toastError('Failed to load admin console metrics.');
     } finally {
@@ -80,6 +104,72 @@ export const AdminPage: React.FC = () => {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  const handleRoleChange = async (targetUser: any, nextRole: 'student' | 'campus_staff' | 'admin') => {
+    if (targetUser.role === nextRole) return;
+    setUpdatingUserId(targetUser.id);
+    try {
+      await adminService.updateUserRole(targetUser.id, nextRole);
+      toastSuccess(`${targetUser.full_name} is now ${nextRole.replace('_', ' ')}.`);
+      await loadData();
+    } catch (err: any) {
+      toastError(err?.message || 'Failed to update user role.');
+    } finally {
+      setUpdatingUserId(null);
+    }
+  };
+
+  const handleToggleStatus = async (targetUser: any) => {
+    setUpdatingUserId(targetUser.id);
+    try {
+      const next = !targetUser.is_active;
+      await adminService.updateUserStatus(targetUser.id, next);
+      toastSuccess(`${targetUser.full_name} ${next ? 'reactivated' : 'suspended'}.`);
+      await loadData();
+    } catch (err: any) {
+      toastError(err?.message || 'Failed to update account status.');
+    } finally {
+      setUpdatingUserId(null);
+    }
+  };
+
+  const handleDeleteUser = async (targetUser: any) => {
+    setUpdatingUserId(targetUser.id);
+    try {
+      await adminService.deleteUser(targetUser.id);
+      toastSuccess(`Deleted ${targetUser.full_name}.`);
+      setConfirmDeleteUser(null);
+      await loadData();
+    } catch (err: any) {
+      toastError(err?.message || 'Failed to delete user.');
+    } finally {
+      setUpdatingUserId(null);
+    }
+  };
+
+  const handleBroadcast = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (bTitle.trim().length < 2 || bMessage.trim().length < 4) {
+      toastError('Enter a clear title and message.');
+      return;
+    }
+    setSendingBroadcast(true);
+    try {
+      const res = await adminService.broadcastAnnouncement({
+        title: bTitle.trim(),
+        message: bMessage.trim(),
+        audience: bAudience,
+        link: bLink,
+      });
+      toastSuccess(`Announcement delivered to ${res.sent_count} account(s)!`);
+      setBTitle('');
+      setBMessage('');
+    } catch (err: any) {
+      toastError(err?.message || 'Failed to send announcement.');
+    } finally {
+      setSendingBroadcast(false);
+    }
+  };
 
   const handleAddQuestion = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,25 +211,9 @@ export const AdminPage: React.FC = () => {
     }
   };
 
-  const handleRoleUpdate = async (targetUser: any, nextRole: 'admin' | 'student') => {
-    setUpdatingUserId(targetUser.id);
-    try {
-      await adminService.updateUserRole(targetUser.id, nextRole);
-      toastSuccess(
-        nextRole === 'admin'
-          ? `${targetUser.full_name} is now an admin with full access!`
-          : `Removed admin access from ${targetUser.full_name}.`
-      );
-      setConfirmDemote(null);
-      await loadData();
-    } catch (err: any) {
-      toastError(err?.message || 'Failed to update user role.');
-    } finally {
-      setUpdatingUserId(null);
-    }
-  };
-
   const filteredUsers = users.filter((u) => {
+    if (roleFilter === 'suspended' && u.is_active) return false;
+    if (roleFilter !== 'all' && roleFilter !== 'suspended' && u.role !== roleFilter) return false;
     const q = userSearch.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -162,36 +236,73 @@ export const AdminPage: React.FC = () => {
     );
   }
 
+  const tabs: { id: AdminTab; label: string }[] = [
+    { id: 'overview', label: `Hierarchy & Users (${users.length})` },
+    ...(isFullAdmin ? [{ id: 'announcements' as AdminTab, label: 'Broadcasts' }] : []),
+    { id: 'tickets', label: `Facility Tickets (${tickets.length})` },
+    { id: 'marketplace', label: `Marketplace (${items.length})` },
+    { id: 'opportunities', label: `Opportunities (${opportunities.length})` },
+    { id: 'questions', label: 'Add Question' },
+  ];
+
+  const roleBadgeVariant = (role: string) => {
+    if (role === 'admin') return 'danger';
+    if (role === 'campus_staff') return 'warning';
+    return 'brand';
+  };
+
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2.5 mb-1">
-            <span className="p-2 rounded-xl bg-brand-500/10 text-brand-400 border border-brand-500/20">
+            <span className="p-2 rounded-xl bg-brand-50 text-brand-400 border border-brand-800">
               <ShieldCheck className="w-5 h-5" />
             </span>
-            <h1 className="text-2xl font-bold text-slate-100 tracking-tight">Campus Admin & Oversight Console</h1>
+            <h1 className="text-2xl font-bold text-slate-100 tracking-tight">Campus Admin &amp; Oversight Console</h1>
           </div>
-          <p className="text-sm text-slate-400">Institutional metrics across CampusPilot and all 5 Campus Super-App pillars.</p>
+          <p className="text-sm text-slate-400">
+            Institutional governance across CampusPilot — role hierarchy, user controls, broadcasts, moderation &amp; tickets.
+          </p>
         </div>
         <Button variant="outline" size="sm" leftIcon={<RefreshCw className="w-3.5 h-3.5" />} onClick={loadData} isLoading={loading}>
           Refresh
         </Button>
       </div>
 
+      {/* Role Hierarchy Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        <div className="p-3 rounded-xl bg-white border border-slate-800 border-l-4 border-l-rose-500">
+          <div className="flex items-center justify-between">
+            <span className="font-bold text-slate-100">Tier 1 — Admin</span>
+            <Badge variant="danger">{users.filter((u) => u.role === 'admin').length}</Badge>
+          </div>
+          <p className="text-[11px] text-slate-400 mt-0.5">Full power: promote/demote, suspend/delete users, broadcasts, delete content.</p>
+        </div>
+        <div className="p-3 rounded-xl bg-white border border-slate-800 border-l-4 border-l-amber-400">
+          <div className="flex items-center justify-between">
+            <span className="font-bold text-slate-100">Tier 2 — Campus Staff</span>
+            <Badge variant="warning">{users.filter((u) => u.role === 'campus_staff').length}</Badge>
+          </div>
+          <p className="text-[11px] text-slate-400 mt-0.5">TPO/Faculty: verify jobs, moderate listings, resolve tickets, add questions.</p>
+        </div>
+        <div className="p-3 rounded-xl bg-white border border-slate-800 border-l-4 border-l-brand-400">
+          <div className="flex items-center justify-between">
+            <span className="font-bold text-slate-100">Tier 3 — Student</span>
+            <Badge variant="brand">{users.filter((u) => u.role === 'student').length}</Badge>
+          </div>
+          <p className="text-[11px] text-slate-400 mt-0.5">Standard campus access: prep, coding, AI tutor, community, marketplace.</p>
+        </div>
+      </div>
+
       {/* Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-slate-800 pb-3">
-        {[
-          { id: 'overview', label: `Overview & Users (${users.length})` },
-          { id: 'marketplace', label: `Marketplace Queue (${items.length})` },
-          { id: 'opportunities', label: `Verify Opportunities (${opportunities.length})` },
-          { id: 'questions', label: 'Add Question' },
-        ].map((t) => (
+        {tabs.map((t) => (
           <button
             key={t.id}
             type="button"
-            onClick={() => setTab(t.id as any)}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition-colors ${
+            onClick={() => setTab(t.id)}
+            className={`px-4 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${
               tab === t.id ? 'bg-brand-400 text-white' : 'bg-white text-slate-300 border border-slate-800 hover:border-brand-300'
             }`}
           >
@@ -228,65 +339,96 @@ export const AdminPage: React.FC = () => {
 
           <Card>
             <CardContent className="p-5 space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-                  <Users className="w-4 h-4 text-brand-400" /> Campus Directory ({filteredUsers.length})
+                  <Users className="w-4 h-4 text-brand-400" /> User Hierarchy &amp; Access Controls ({filteredUsers.length})
                 </h3>
-                <div className="relative w-full sm:w-64">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={userSearch}
-                    onChange={(e) => setUserSearch(e.target.value)}
-                    placeholder="Search name, email, campus..."
-                    className="w-full rounded-lg bg-white border border-slate-700 pl-8 pr-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-brand-400"
-                  />
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap gap-1">
+                    {(['all', 'admin', 'campus_staff', 'student', 'suspended'] as const).map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        onClick={() => setRoleFilter(f)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold capitalize border transition-colors ${
+                          roleFilter === f
+                            ? 'bg-brand-50 text-brand-400 border-brand-300'
+                            : 'bg-white text-slate-400 border-slate-800 hover:text-slate-100'
+                        }`}
+                      >
+                        {f.replace('_', ' ')}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="relative w-full sm:w-56">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={userSearch}
+                      onChange={(e) => setUserSearch(e.target.value)}
+                      placeholder="Search name, email..."
+                      className="w-full rounded-lg bg-white border border-slate-700 pl-8 pr-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-brand-400"
+                    />
+                  </div>
                 </div>
               </div>
-              <div className="space-y-2 max-h-96 overflow-y-auto sidebar-scroll">
+
+              <div className="space-y-2 max-h-[460px] overflow-y-auto sidebar-scroll">
                 {filteredUsers.map((u) => {
                   const isSelf = String(u.id) === String(user?.id);
-                  const isAdminRow = u.role === 'admin';
                   return (
                     <div
                       key={u.id}
-                      className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                      className={`p-3 rounded-xl border flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs ${
+                        u.is_active ? 'bg-slate-950 border-slate-800' : 'bg-rose-50/70 border-rose-200'
+                      }`}
                     >
                       <div className="min-w-0">
-                        <p className="font-semibold text-slate-100 truncate">
-                          {u.full_name}
-                          {isSelf && <span className="ml-1.5 text-[10px] font-bold text-brand-400">(You)</span>}
-                        </p>
-                        <p className="text-[11px] text-slate-400 truncate">{u.email} • {u.campus_name}</p>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="font-semibold text-slate-100 truncate">
+                            {u.full_name}
+                            {isSelf && <span className="ml-1.5 text-[10px] font-bold text-brand-400">(You)</span>}
+                          </p>
+                          <Badge variant={roleBadgeVariant(u.role)}>{u.role.replace('_', ' ')}</Badge>
+                          {!u.is_active && <Badge variant="danger">Suspended</Badge>}
+                        </div>
+                        <p className="text-[11px] text-slate-400 truncate mt-0.5">{u.email} • {u.campus_name}</p>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <Badge variant={isAdminRow ? 'danger' : u.role === 'campus_staff' ? 'warning' : 'brand'}>
-                          {u.role}
-                        </Badge>
-                        {isFullAdmin && !isSelf && (
-                          isAdminRow ? (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              isLoading={updatingUserId === u.id}
-                              leftIcon={<ShieldOff className="w-3.5 h-3.5 text-rose-400" />}
-                              onClick={() => setConfirmDemote(u)}
-                            >
-                              Remove Admin
-                            </Button>
-                          ) : (
-                            <Button
-                              variant="primary"
-                              size="sm"
-                              isLoading={updatingUserId === u.id}
-                              leftIcon={<ShieldCheck className="w-3.5 h-3.5" />}
-                              onClick={() => handleRoleUpdate(u, 'admin')}
-                            >
-                              Make Admin
-                            </Button>
-                          )
-                        )}
-                      </div>
+
+                      {isFullAdmin && !isSelf && (
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <select
+                            aria-label={`Change role for ${u.full_name}`}
+                            disabled={updatingUserId === u.id}
+                            value={u.role}
+                            onChange={(e) => handleRoleChange(u, e.target.value as 'student' | 'campus_staff' | 'admin')}
+                            className="rounded-lg bg-white border border-slate-700 px-2.5 py-1.5 text-xs font-medium text-slate-100 focus:outline-none focus:border-brand-400"
+                          >
+                            <option value="student">Student</option>
+                            <option value="campus_staff">Campus Staff</option>
+                            <option value="admin">Admin</option>
+                          </select>
+
+                          <Button
+                            variant={u.is_active ? 'outline' : 'success'}
+                            size="sm"
+                            isLoading={updatingUserId === u.id}
+                            leftIcon={u.is_active ? <UserX className="w-3.5 h-3.5" /> : <UserCheck className="w-3.5 h-3.5" />}
+                            onClick={() => handleToggleStatus(u)}
+                          >
+                            {u.is_active ? 'Suspend' : 'Reactivate'}
+                          </Button>
+
+                          <Button
+                            variant="danger"
+                            size="sm"
+                            leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+                            onClick={() => setConfirmDeleteUser(u)}
+                          >
+                            Delete
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -294,6 +436,125 @@ export const AdminPage: React.FC = () => {
             </CardContent>
           </Card>
         </>
+      ) : tab === 'announcements' && isFullAdmin ? (
+        <Card>
+          <CardContent className="p-6 space-y-4">
+            <div>
+              <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+                <Megaphone className="w-4 h-4 text-brand-400" /> Campus-Wide Live Broadcast
+              </h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Push an instant notification directly to users&apos; notification bells across CampusPilot.
+              </p>
+            </div>
+            <form onSubmit={handleBroadcast} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <Input
+                    label="Announcement Title"
+                    required
+                    value={bTitle}
+                    onChange={(e) => setBTitle(e.target.value)}
+                    placeholder="e.g., TCS Drive Registration Deadline Tonight"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Audience</label>
+                  <select
+                    value={bAudience}
+                    onChange={(e) => setBAudience(e.target.value as any)}
+                    className="w-full rounded-xl bg-white border border-slate-700 px-3 py-2 text-xs text-slate-100"
+                  >
+                    <option value="all">All Active Users ({users.filter((u) => u.is_active).length})</option>
+                    <option value="student">Students Only ({users.filter((u) => u.is_active && u.role === 'student').length})</option>
+                    <option value="staff_admin">Staff &amp; Admins ({users.filter((u) => u.is_active && u.role !== 'student').length})</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Message</label>
+                <textarea
+                  value={bMessage}
+                  onChange={(e) => setBMessage(e.target.value)}
+                  rows={3}
+                  required
+                  placeholder="Write a clear announcement message..."
+                  className="w-full rounded-xl bg-white border border-slate-700 p-3 text-xs text-slate-100 focus:outline-none focus:border-brand-400"
+                />
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div className="w-full sm:w-64">
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Action Link</label>
+                  <select
+                    value={bLink}
+                    onChange={(e) => setBLink(e.target.value)}
+                    className="w-full rounded-xl bg-white border border-slate-700 px-3 py-2 text-xs text-slate-100"
+                  >
+                    <option value="/dashboard">Dashboard</option>
+                    <option value="/opportunities">Opportunity Hub</option>
+                    <option value="/assessments">Diagnostic Assessments</option>
+                    <option value="/mock-interviews">Mock Interviews</option>
+                    <option value="/community">Campus Community</option>
+                    <option value="/hostel">Hostel &amp; Facilities</option>
+                  </select>
+                </div>
+                <Button type="submit" variant="primary" size="sm" isLoading={sendingBroadcast} leftIcon={<Send className="w-3.5 h-3.5" />}>
+                  Send Broadcast
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      ) : tab === 'tickets' ? (
+        <Card>
+          <CardContent className="p-5 space-y-3">
+            <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+              <Wrench className="w-4 h-4 text-brand-400" /> Facility &amp; Hostel Tickets ({tickets.length})
+            </h3>
+            {tickets.length === 0 ? (
+              <p className="text-xs text-slate-400 py-8 text-center">No facility tickets submitted yet.</p>
+            ) : (
+              <div className="space-y-2 max-h-[520px] overflow-y-auto sidebar-scroll">
+                {tickets.map((t) => (
+                  <div key={t.id} className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="font-semibold text-slate-100 truncate">{t.title}</p>
+                        <Badge variant={t.urgency === 'emergency' || t.urgency === 'high' ? 'danger' : 'warning'}>{t.urgency}</Badge>
+                        <Badge variant={t.status === 'resolved' ? 'success' : 'outline'}>{t.status.replace('_', ' ')}</Badge>
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        {t.block_or_building} • Room {t.room_number} • {t.category}
+                      </p>
+                    </div>
+                    <select
+                      value={t.status}
+                      onChange={async (e) => {
+                        const status = e.target.value as 'open' | 'acknowledged' | 'in_progress' | 'resolved' | 'rejected';
+                        try {
+                          await adminService.updateTicketStatus(t.id, status);
+                          toastSuccess(`Ticket marked ${status.replace('_', ' ')}.`);
+                          loadData();
+                        } catch {
+                          toastError('Could not update ticket status.');
+                        }
+                      }}
+                      className="rounded-lg bg-white border border-slate-700 px-3 py-1.5 text-xs text-slate-100 shrink-0"
+                    >
+                      <option value="open">Open</option>
+                      <option value="acknowledged">Acknowledged</option>
+                      <option value="in_progress">In Progress</option>
+                      <option value="resolved">Resolved</option>
+                      <option value="rejected">Rejected</option>
+                    </select>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
       ) : tab === 'marketplace' ? (
         <Card>
           <CardContent className="p-5 space-y-3">
@@ -309,18 +570,34 @@ export const AdminPage: React.FC = () => {
                       ₹{Number(it.price).toLocaleString('en-IN')} • {it.campus_name} • {it.status}
                     </p>
                   </div>
-                  <Button
-                    variant={it.status === 'deactivated' ? 'success' : 'danger'}
-                    size="sm"
-                    onClick={async () => {
-                      const next = it.status === 'deactivated' ? 'available' : 'deactivated';
-                      await adminService.moderateItem(it.id, next);
-                      toastSuccess(`Item marked ${next}`);
-                      loadData();
-                    }}
-                  >
-                    {it.status === 'deactivated' ? 'Restore' : 'Deactivate'}
-                  </Button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                      variant={it.status === 'deactivated' ? 'success' : 'outline'}
+                      size="sm"
+                      onClick={async () => {
+                        const next = it.status === 'deactivated' ? 'available' : 'deactivated';
+                        await adminService.moderateItem(it.id, next);
+                        toastSuccess(`Item marked ${next}`);
+                        loadData();
+                      }}
+                    >
+                      {it.status === 'deactivated' ? 'Restore' : 'Deactivate'}
+                    </Button>
+                    {isFullAdmin && (
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+                        onClick={async () => {
+                          await adminService.deleteMarketplaceItem(it.id);
+                          toastSuccess('Listing deleted permanently.');
+                          loadData();
+                        }}
+                      >
+                        Delete
+                      </Button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -339,7 +616,7 @@ export const AdminPage: React.FC = () => {
                 {opportunities.map((opp) => (
                   <div key={opp.id} className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <p className="font-semibold text-slate-100 truncate">{opp.job_title}</p>
                         <Badge variant={opp.verification_status === 'verified' ? 'success' : opp.verification_status === 'expired' ? 'danger' : 'warning'}>
                           {opp.verification_status}
@@ -347,24 +624,40 @@ export const AdminPage: React.FC = () => {
                       </div>
                       <p className="text-[11px] text-slate-400 mt-0.5">{opp.company_name} • {opp.location}</p>
                     </div>
-                    <select
-                      value={opp.verification_status}
-                      onChange={async (e) => {
-                        const status = e.target.value as 'verified' | 'unverified' | 'expired';
-                        try {
-                          await adminService.verifyOpportunity(opp.id, status);
-                          toastSuccess(`Opportunity marked ${status}`);
-                          loadData();
-                        } catch {
-                          toastError('Could not update verification status.');
-                        }
-                      }}
-                      className="rounded-lg bg-white border border-slate-700 px-3 py-1.5 text-xs text-slate-100 shrink-0"
-                    >
-                      <option value="verified">Verified</option>
-                      <option value="unverified">Unverified</option>
-                      <option value="expired">Expired</option>
-                    </select>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <select
+                        value={opp.verification_status}
+                        onChange={async (e) => {
+                          const status = e.target.value as 'verified' | 'unverified' | 'expired';
+                          try {
+                            await adminService.verifyOpportunity(opp.id, status);
+                            toastSuccess(`Opportunity marked ${status}`);
+                            loadData();
+                          } catch {
+                            toastError('Could not update verification status.');
+                          }
+                        }}
+                        className="rounded-lg bg-white border border-slate-700 px-3 py-1.5 text-xs text-slate-100"
+                      >
+                        <option value="verified">Verified</option>
+                        <option value="unverified">Unverified</option>
+                        <option value="expired">Expired</option>
+                      </select>
+                      {isFullAdmin && (
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+                          onClick={async () => {
+                            await adminService.deleteOpportunity(opp.id);
+                            toastSuccess('Opportunity deleted permanently.');
+                            loadData();
+                          }}
+                        >
+                          Delete
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -441,31 +734,31 @@ export const AdminPage: React.FC = () => {
         </Card>
       )}
 
-      {/* Confirm Remove Admin Modal */}
-      {confirmDemote && (
+      {/* Confirm Delete User Modal */}
+      {confirmDeleteUser && (
         <Modal
           isOpen={true}
-          onClose={() => setConfirmDemote(null)}
-          title="Remove Admin Access"
-          description="Confirm changing this administrator back to a student account."
+          onClose={() => setConfirmDeleteUser(null)}
+          title="Delete User Account"
+          description="This permanently removes the account and associated records."
           footer={
             <div className="flex justify-end gap-2 w-full">
-              <Button variant="outline" size="sm" onClick={() => setConfirmDemote(null)}>
+              <Button variant="outline" size="sm" onClick={() => setConfirmDeleteUser(null)}>
                 Cancel
               </Button>
               <Button
                 variant="danger"
                 size="sm"
-                isLoading={updatingUserId === confirmDemote.id}
-                onClick={() => handleRoleUpdate(confirmDemote, 'student')}
+                isLoading={updatingUserId === confirmDeleteUser.id}
+                onClick={() => handleDeleteUser(confirmDeleteUser)}
               >
-                Remove Admin
+                Delete Permanently
               </Button>
             </div>
           }
         >
           <p className="text-xs text-slate-300 leading-relaxed">
-            Remove full administrator privileges from <strong className="text-slate-100">{confirmDemote.full_name}</strong> ({confirmDemote.email})? They will immediately return to standard <strong className="text-brand-400">student</strong> scope across the app.
+            Permanently delete <strong className="text-slate-100">{confirmDeleteUser.full_name}</strong> ({confirmDeleteUser.email})? This action cannot be undone.
           </p>
         </Modal>
       )}

@@ -19,12 +19,15 @@ from app.models.study_assistant import LectureNote
 from app.models.study_plan import StudyPlan
 from app.models.user import User
 from app.schemas.admin import (
+    AdminBroadcastRequest,
     AdminQuestionCreateRequest,
     AdminStatsResponse,
+    AdminTicketStatusRequest,
     DashboardSummaryResponse,
     MarketplaceModerateRequest,
     OpportunityVerifyRequest,
     UserRoleUpdateRequest,
+    UserStatusUpdateRequest,
 )
 from app.schemas.common import ResponseEnvelope
 
@@ -303,4 +306,192 @@ def moderate_marketplace_item(
         success=True,
         data={"id": item.id, "status": item.status},
         message=f"Listing status updated to {item.status}",
+    )
+
+
+@router.patch("/users/{user_id}/status", response_model=ResponseEnvelope[dict])
+def update_user_status(
+    user_id: int,
+    payload: UserStatusUpdateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["admin"])),
+):
+    target_user = db.get(User, user_id)
+    if not target_user:
+        raise EntityNotFoundException("User", user_id)
+    if target_user.id == current_user.id and not payload.is_active:
+        raise BadRequestException("You cannot suspend your own administrator account.")
+    if target_user.role == "admin" and not payload.is_active:
+        active_admin_count = (
+            db.scalar(
+                select(func.count(User.id)).where(User.role == "admin", User.is_active == True)  # noqa: E712
+            )
+            or 0
+        )
+        if active_admin_count <= 1:
+            raise BadRequestException("Cannot suspend the last active administrator.")
+
+    target_user.is_active = payload.is_active
+    db.commit()
+    db.refresh(target_user)
+    return ResponseEnvelope(
+        success=True,
+        data={"id": target_user.id, "is_active": target_user.is_active},
+        message=f"{target_user.full_name} account {'reactivated' if payload.is_active else 'suspended'}.",
+    )
+
+
+@router.delete("/users/{user_id}", response_model=ResponseEnvelope[dict])
+def delete_user_account(
+    user_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["admin"])),
+):
+    target_user = db.get(User, user_id)
+    if not target_user:
+        raise EntityNotFoundException("User", user_id)
+    if target_user.id == current_user.id:
+        raise BadRequestException("You cannot delete your own administrator account.")
+    if target_user.role == "admin":
+        active_admin_count = (
+            db.scalar(
+                select(func.count(User.id)).where(User.role == "admin", User.is_active == True)  # noqa: E712
+            )
+            or 0
+        )
+        if active_admin_count <= 1:
+            raise BadRequestException("Cannot delete the last active administrator.")
+
+    name = target_user.full_name
+    db.delete(target_user)
+    db.commit()
+    return ResponseEnvelope(
+        success=True,
+        data={"deleted_id": user_id},
+        message=f"Deleted user account: {name}.",
+    )
+
+
+@router.post("/broadcast", response_model=ResponseEnvelope[dict], status_code=status.HTTP_201_CREATED)
+def broadcast_announcement(
+    payload: AdminBroadcastRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["admin"])),
+):
+    stmt = select(User).where(User.is_active == True)  # noqa: E712
+    if payload.audience == "student":
+        stmt = stmt.where(User.role == "student")
+    elif payload.audience == "staff_admin":
+        stmt = stmt.where(User.role.in_(["admin", "campus_staff"]))
+    recipients = db.scalars(stmt).all()
+
+    sent = 0
+    for rec in recipients:
+        create_notification(
+            db,
+            recipient_id=rec.id,
+            actor_id=current_user.id,
+            actor_name=current_user.full_name,
+            notif_type="announcement",
+            title=payload.title.strip(),
+            message=payload.message.strip(),
+            link=payload.link or "/dashboard",
+        )
+        sent += 1
+
+    return ResponseEnvelope(
+        success=True,
+        data={"sent_count": sent, "audience": payload.audience},
+        message=f"Broadcast sent to {sent} account(s).",
+    )
+
+
+@router.get("/tickets", response_model=ResponseEnvelope[List[dict]])
+def list_all_facility_tickets(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["admin", "campus_staff"])),
+):
+    stmt = select(FacilityTicket).order_by(FacilityTicket.created_at.desc())
+    tickets = db.scalars(stmt).all()
+    data = [
+        {
+            "id": t.id,
+            "title": t.title,
+            "facility_area": t.facility_area,
+            "category": t.issue_category,
+            "block_or_building": t.block_or_building,
+            "room_number": t.room_or_location,
+            "urgency": t.urgency,
+            "status": t.status,
+            "reporter_id": t.reporter_id,
+            "created_at": t.created_at.isoformat(),
+        }
+        for t in tickets
+    ]
+    return ResponseEnvelope(success=True, data=data, message="Facility tickets retrieved")
+
+
+@router.patch("/tickets/{ticket_id}/status", response_model=ResponseEnvelope[dict])
+def update_facility_ticket_status(
+    ticket_id: int,
+    payload: AdminTicketStatusRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["admin", "campus_staff"])),
+):
+    ticket = db.get(FacilityTicket, ticket_id)
+    if not ticket:
+        raise EntityNotFoundException("FacilityTicket", ticket_id)
+    ticket.status = payload.status
+    db.commit()
+
+    create_notification(
+        db,
+        recipient_id=ticket.reporter_id,
+        actor_id=current_user.id,
+        actor_name=current_user.full_name,
+        notif_type="ticket_update",
+        title="Facility Ticket Updated",
+        message=f"Your ticket '{ticket.title}' is now marked {payload.status.replace('_', ' ')}.",
+        link="/hostel",
+    )
+    return ResponseEnvelope(
+        success=True,
+        data={"id": ticket.id, "status": ticket.status},
+        message=f"Ticket marked as {ticket.status}.",
+    )
+
+
+@router.delete("/opportunities/{opportunity_id}", response_model=ResponseEnvelope[dict])
+def delete_opportunity_admin(
+    opportunity_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["admin"])),
+):
+    opp = db.get(Opportunity, opportunity_id)
+    if not opp:
+        raise EntityNotFoundException("Opportunity", opportunity_id)
+    db.delete(opp)
+    db.commit()
+    return ResponseEnvelope(
+        success=True,
+        data={"deleted_id": opportunity_id},
+        message="Opportunity deleted permanently.",
+    )
+
+
+@router.delete("/marketplace/{item_id}", response_model=ResponseEnvelope[dict])
+def delete_marketplace_item_admin(
+    item_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["admin"])),
+):
+    item = db.get(MarketplaceItem, item_id)
+    if not item:
+        raise EntityNotFoundException("MarketplaceItem", item_id)
+    db.delete(item)
+    db.commit()
+    return ResponseEnvelope(
+        success=True,
+        data={"deleted_id": item_id},
+        message="Marketplace listing deleted permanently.",
     )

@@ -552,6 +552,32 @@ export const adminService = {
     const res = await apiClient.patch<ApiResponse<any>>(`/admin/users/${userId}/role`, { role });
     return res.data.data;
   },
+  async updateUserStatus(userId: number, is_active: boolean): Promise<any> {
+    const res = await apiClient.patch<ApiResponse<any>>(`/admin/users/${userId}/status`, { is_active });
+    return res.data.data;
+  },
+  async deleteUser(userId: number): Promise<void> {
+    await apiClient.delete(`/admin/users/${userId}`);
+  },
+  async broadcastAnnouncement(payload: {
+    title: string;
+    message: string;
+    audience: 'all' | 'student' | 'staff_admin';
+    link?: string;
+  }): Promise<{ sent_count: number; audience: string }> {
+    const res = await apiClient.post<ApiResponse<{ sent_count: number; audience: string }>>(
+      '/admin/broadcast',
+      payload
+    );
+    return res.data.data;
+  },
+  async getTickets(): Promise<any[]> {
+    const res = await apiClient.get<ApiResponse<any[]>>('/admin/tickets');
+    return res.data.data;
+  },
+  async updateTicketStatus(ticketId: number, status: 'open' | 'acknowledged' | 'in_progress' | 'resolved' | 'rejected'): Promise<void> {
+    await apiClient.patch(`/admin/tickets/${ticketId}/status`, { status });
+  },
   async getMarketplaceQueue(): Promise<any[]> {
     const res = await apiClient.get<ApiResponse<any[]>>('/admin/marketplace');
     return res.data.data;
@@ -559,8 +585,14 @@ export const adminService = {
   async moderateItem(id: number, status: 'available' | 'deactivated' | 'sold'): Promise<void> {
     await apiClient.patch(`/admin/marketplace/${id}/moderate`, { status });
   },
+  async deleteMarketplaceItem(id: number): Promise<void> {
+    await apiClient.delete(`/admin/marketplace/${id}`);
+  },
   async verifyOpportunity(id: number, verification_status: 'verified' | 'unverified' | 'expired'): Promise<void> {
     await apiClient.put(`/admin/opportunities/${id}/verify`, { verification_status });
+  },
+  async deleteOpportunity(id: number): Promise<void> {
+    await apiClient.delete(`/admin/opportunities/${id}`);
   },
   async addQuestion(payload: {
     subject: string;

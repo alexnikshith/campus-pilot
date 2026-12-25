@@ -25,6 +25,21 @@ class UserRoleUpdateRequest(BaseModel):
     role: str = Field(pattern="^(student|campus_staff|admin)$")
 
 
+class UserStatusUpdateRequest(BaseModel):
+    is_active: bool
+
+
+class AdminBroadcastRequest(BaseModel):
+    title: str = Field(min_length=2, max_length=120)
+    message: str = Field(min_length=4, max_length=500)
+    audience: str = Field(default="all", pattern="^(all|student|staff_admin)$")
+    link: str = Field(default="/dashboard", max_length=160)
+
+
+class AdminTicketStatusRequest(BaseModel):
+    status: str = Field(pattern="^(open|acknowledged|in_progress|resolved|rejected)$")
+
+
 class AdminStatsResponse(BaseModel):
     total_users: int = 0
     total_students: int = 0
