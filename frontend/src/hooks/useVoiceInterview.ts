@@ -100,8 +100,12 @@ export function useSpeechRecognition(onTranscriptAppend: (text: string) => void)
       };
 
       recognition.onerror = (event: any) => {
-        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-          setError('Microphone permission denied. Please allow mic access in your browser settings.');
+        if (event.error === 'not-allowed') {
+          setError('Microphone permission denied. Click the lock/site-settings icon in the address bar and allow Microphone.');
+          wantRecordingRef.current = false;
+          setIsRecording(false);
+        } else if (event.error === 'service-not-allowed') {
+          setError('Speech recognition service is blocked by this browser. Try Chrome or Edge, or type your answer.');
           wantRecordingRef.current = false;
           setIsRecording(false);
         } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
@@ -266,8 +270,17 @@ export function useWebcamRecorder() {
         recorderRef.current = recorder;
       }
       return true;
-    } catch {
-      setCameraError('Camera/Mic access denied. You can continue with audio or text only.');
+    } catch (err: any) {
+      const name = err?.name || '';
+      if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        setCameraError('No camera or microphone found on this device. You can continue with text or voice.');
+      } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+        setCameraError('Camera or microphone is already in use by another app. Close it and retry.');
+      } else if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        setCameraError('Camera/Mic access blocked. Click the lock/site-settings icon in the address bar to allow Camera & Microphone.');
+      } else {
+        setCameraError('Could not access camera/mic. You can continue with audio or text only.');
+      }
       setCameraActive(false);
       return false;
     }
