@@ -543,7 +543,6 @@ def ensure_expanded_quiz_content(db: Session) -> int:
                         marks=1,
                         is_active=True,
                         created_at=now,
-                        updated_at=now,
                     )
                     db.add(q)
                     db.flush()
@@ -554,11 +553,9 @@ def ensure_expanded_quiz_content(db: Session) -> int:
                 description=block["description"],
                 assessment_type=block.get("assessment_type", "subject_mock"),
                 duration_minutes=block["duration_minutes"],
-                total_marks=len(q_objs),
-                passing_percentage=block["passing_percentage"],
+                pass_percentage=block["passing_percentage"],
                 is_active=True,
                 created_at=now,
-                updated_at=now,
             )
             db.add(assessment)
             db.flush()
@@ -577,6 +574,8 @@ def ensure_expanded_quiz_content(db: Session) -> int:
         if created_count > 0:
             db.commit()
         _expanded_quiz_seeded = True
-    except Exception:
+    except Exception as exc:
+        import logging
+        logging.getLogger("placementpilot.quiz_seed").exception("Failed to seed expanded quiz bank: %s", exc)
         db.rollback()
     return created_count
