@@ -147,10 +147,9 @@ export const AssessmentsPage: React.FC = () => {
             size="sm"
             onClick={loadData}
             isLoading={loading}
-            className="flex items-center gap-1.5"
+            leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
           >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Refresh</span>
+            Refresh
           </Button>
         </div>
       </div>
