@@ -1,6 +1,6 @@
 from typing import List
-from fastapi import APIRouter, Depends, status
-from sqlalchemy import func, select
+from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_active_user, require_role
@@ -13,6 +13,7 @@ from app.models.community import CampusClub
 from app.models.facility import FacilityTicket
 from app.models.marketplace import MarketplaceItem
 from app.models.mock_interview import MockInterview
+from app.models.notification import Notification
 from app.models.opportunity import ApplicationTracking, Opportunity, SavedOpportunity
 from app.models.resume import Resume
 from app.models.study_assistant import LectureNote
@@ -403,6 +404,66 @@ def broadcast_announcement(
         success=True,
         data={"sent_count": sent, "audience": payload.audience},
         message=f"Broadcast sent to {sent} account(s).",
+    )
+
+
+@router.get("/broadcasts", response_model=ResponseEnvelope[List[dict]])
+def list_previous_broadcasts(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["admin"])),
+):
+    rows = db.scalars(
+        select(Notification)
+        .where(Notification.type == "announcement")
+        .order_by(Notification.created_at.desc(), Notification.id.desc())
+    ).all()
+
+    grouped: dict = {}
+    for n in rows:
+        bucket = n.created_at.strftime("%Y-%m-%d %H:%M") if n.created_at else ""
+        key = (n.title, n.message, n.actor_name, n.link, bucket)
+        entry = grouped.get(key)
+        if not entry:
+            grouped[key] = {
+                "title": n.title,
+                "message": n.message,
+                "actor_name": n.actor_name,
+                "link": n.link,
+                "recipient_count": 1,
+                "read_count": 1 if n.is_read else 0,
+                "created_at": n.created_at.isoformat() if n.created_at else "",
+            }
+        else:
+            entry["recipient_count"] += 1
+            if n.is_read:
+                entry["read_count"] += 1
+
+    return ResponseEnvelope(
+        success=True,
+        data=list(grouped.values()),
+        message="Previous broadcasts retrieved",
+    )
+
+
+@router.delete("/broadcasts", response_model=ResponseEnvelope[dict])
+def delete_broadcast(
+    title: str = Query(..., min_length=1),
+    message: str = Query(..., min_length=1),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["admin"])),
+):
+    result = db.execute(
+        delete(Notification).where(
+            Notification.type == "announcement",
+            Notification.title == title,
+            Notification.message == message,
+        )
+    )
+    db.commit()
+    return ResponseEnvelope(
+        success=True,
+        data={"deleted_count": result.rowcount or 0},
+        message="Broadcast removed from all accounts.",
     )
 
 

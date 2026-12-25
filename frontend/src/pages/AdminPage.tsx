@@ -55,6 +55,7 @@ export const AdminPage: React.FC = () => {
   const [items, setItems] = useState<any[]>([]);
   const [opportunities, setOpportunities] = useState<OpportunityRecord[]>([]);
   const [tickets, setTickets] = useState<any[]>([]);
+  const [broadcasts, setBroadcasts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Broadcast announcement state
@@ -82,18 +83,20 @@ export const AdminPage: React.FC = () => {
     if (!allowed) return;
     setLoading(true);
     try {
-      const [st, us, mk, opps, tks] = await Promise.all([
+      const [st, us, mk, opps, tks, bcs] = await Promise.all([
         adminService.getStats(),
         adminService.getUsers(),
         adminService.getMarketplaceQueue(),
         opportunityService.list().catch(() => []),
         adminService.getTickets().catch(() => []),
+        isFullAdmin ? adminService.getBroadcasts().catch(() => []) : Promise.resolve([]),
       ]);
       setStats(st);
       setUsers(us);
       setItems(mk);
       setOpportunities(opps);
       setTickets(tks);
+      setBroadcasts(bcs);
     } catch {
       toastError('Failed to load admin console metrics.');
     } finally {
@@ -164,6 +167,7 @@ export const AdminPage: React.FC = () => {
       toastSuccess(`Announcement delivered to ${res.sent_count} account(s)!`);
       setBTitle('');
       setBMessage('');
+      await loadData();
     } catch (err: any) {
       toastError(err?.message || 'Failed to send announcement.');
     } finally {
@@ -238,7 +242,7 @@ export const AdminPage: React.FC = () => {
 
   const tabs: { id: AdminTab; label: string }[] = [
     { id: 'overview', label: `Hierarchy & Users (${users.length})` },
-    ...(isFullAdmin ? [{ id: 'announcements' as AdminTab, label: 'Broadcasts' }] : []),
+    ...(isFullAdmin ? [{ id: 'announcements' as AdminTab, label: `Broadcasts (${broadcasts.length})` }] : []),
     { id: 'tickets', label: `Facility Tickets (${tickets.length})` },
     { id: 'marketplace', label: `Marketplace (${items.length})` },
     { id: 'opportunities', label: `Opportunities (${opportunities.length})` },
@@ -437,76 +441,127 @@ export const AdminPage: React.FC = () => {
           </Card>
         </>
       ) : tab === 'announcements' && isFullAdmin ? (
-        <Card>
-          <CardContent className="p-6 space-y-4">
-            <div>
-              <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-                <Megaphone className="w-4 h-4 text-brand-400" /> Campus-Wide Live Broadcast
-              </h3>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Push an instant notification directly to users&apos; notification bells across CampusPilot.
-              </p>
-            </div>
-            <form onSubmit={handleBroadcast} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2">
-                  <Input
-                    label="Announcement Title"
+        <div className="space-y-4">
+          <Card>
+            <CardContent className="p-6 space-y-4">
+              <div>
+                <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+                  <Megaphone className="w-4 h-4 text-brand-400" /> Campus-Wide Live Broadcast
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Push an instant notification directly to users&apos; notification bells and dashboard banners.
+                </p>
+              </div>
+              <form onSubmit={handleBroadcast} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="sm:col-span-2">
+                    <Input
+                      label="Announcement Title"
+                      required
+                      value={bTitle}
+                      onChange={(e) => setBTitle(e.target.value)}
+                      placeholder="e.g., TCS Drive Registration Deadline Tonight"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1.5">Audience</label>
+                    <select
+                      value={bAudience}
+                      onChange={(e) => setBAudience(e.target.value as any)}
+                      className="w-full rounded-xl bg-white border border-slate-700 px-3 py-2 text-xs text-slate-100"
+                    >
+                      <option value="all">All Active Users ({users.filter((u) => u.is_active).length})</option>
+                      <option value="student">Students Only ({users.filter((u) => u.is_active && u.role === 'student').length})</option>
+                      <option value="staff_admin">Staff &amp; Admins ({users.filter((u) => u.is_active && u.role !== 'student').length})</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Message</label>
+                  <textarea
+                    value={bMessage}
+                    onChange={(e) => setBMessage(e.target.value)}
+                    rows={3}
                     required
-                    value={bTitle}
-                    onChange={(e) => setBTitle(e.target.value)}
-                    placeholder="e.g., TCS Drive Registration Deadline Tonight"
+                    placeholder="Write a clear announcement message..."
+                    className="w-full rounded-xl bg-white border border-slate-700 p-3 text-xs text-slate-100 focus:outline-none focus:border-brand-400"
                   />
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Audience</label>
-                  <select
-                    value={bAudience}
-                    onChange={(e) => setBAudience(e.target.value as any)}
-                    className="w-full rounded-xl bg-white border border-slate-700 px-3 py-2 text-xs text-slate-100"
-                  >
-                    <option value="all">All Active Users ({users.filter((u) => u.is_active).length})</option>
-                    <option value="student">Students Only ({users.filter((u) => u.is_active && u.role === 'student').length})</option>
-                    <option value="staff_admin">Staff &amp; Admins ({users.filter((u) => u.is_active && u.role !== 'student').length})</option>
-                  </select>
-                </div>
-              </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Message</label>
-                <textarea
-                  value={bMessage}
-                  onChange={(e) => setBMessage(e.target.value)}
-                  rows={3}
-                  required
-                  placeholder="Write a clear announcement message..."
-                  className="w-full rounded-xl bg-white border border-slate-700 p-3 text-xs text-slate-100 focus:outline-none focus:border-brand-400"
-                />
-              </div>
-
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-                <div className="w-full sm:w-64">
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Action Link</label>
-                  <select
-                    value={bLink}
-                    onChange={(e) => setBLink(e.target.value)}
-                    className="w-full rounded-xl bg-white border border-slate-700 px-3 py-2 text-xs text-slate-100"
-                  >
-                    <option value="/dashboard">Dashboard</option>
-                    <option value="/opportunities">Opportunity Hub</option>
-                    <option value="/assessments">Diagnostic Assessments</option>
-                    <option value="/mock-interviews">Mock Interviews</option>
-                    <option value="/community">Campus Community</option>
-                    <option value="/hostel">Hostel &amp; Facilities</option>
-                  </select>
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                  <div className="w-full sm:w-64">
+                    <label className="block text-xs font-semibold text-slate-300 mb-1.5">Action Link</label>
+                    <select
+                      value={bLink}
+                      onChange={(e) => setBLink(e.target.value)}
+                      className="w-full rounded-xl bg-white border border-slate-700 px-3 py-2 text-xs text-slate-100"
+                    >
+                      <option value="/dashboard">Dashboard</option>
+                      <option value="/opportunities">Opportunity Hub</option>
+                      <option value="/assessments">Diagnostic Assessments</option>
+                      <option value="/mock-interviews">Mock Interviews</option>
+                      <option value="/community">Campus Community</option>
+                      <option value="/hostel">Hostel &amp; Facilities</option>
+                    </select>
+                  </div>
+                  <Button type="submit" variant="primary" size="sm" isLoading={sendingBroadcast} leftIcon={<Send className="w-3.5 h-3.5" />}>
+                    Send Broadcast
+                  </Button>
                 </div>
-                <Button type="submit" variant="primary" size="sm" isLoading={sendingBroadcast} leftIcon={<Send className="w-3.5 h-3.5" />}>
-                  Send Broadcast
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
+              </form>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-5 space-y-3">
+              <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+                <Megaphone className="w-4 h-4 text-brand-400" /> Previous Broadcasts ({broadcasts.length})
+              </h3>
+              {broadcasts.length === 0 ? (
+                <p className="text-xs text-slate-400 py-6 text-center">No broadcasts sent yet.</p>
+              ) : (
+                <div className="space-y-2 max-h-[420px] overflow-y-auto sidebar-scroll">
+                  {broadcasts.map((bc, idx) => (
+                    <div
+                      key={`${bc.title}-${bc.created_at}-${idx}`}
+                      className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-bold text-slate-100">{bc.title}</p>
+                          <Badge variant="brand">{bc.recipient_count} sent</Badge>
+                          <Badge variant="success">{bc.read_count} read</Badge>
+                          <Badge variant="outline">{bc.link}</Badge>
+                        </div>
+                        <p className="text-slate-300 leading-relaxed">{bc.message}</p>
+                        <p className="text-[11px] text-slate-400">
+                          Sent by {bc.actor_name} • {bc.created_at ? new Date(bc.created_at).toLocaleString() : ''}
+                        </p>
+                      </div>
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+                        onClick={async () => {
+                          try {
+                            await adminService.deleteBroadcast(bc.title, bc.message);
+                            toastSuccess('Broadcast recalled from all accounts.');
+                            loadData();
+                          } catch {
+                            toastError('Failed to delete broadcast.');
+                          }
+                        }}
+                      >
+                        Delete
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
       ) : tab === 'tickets' ? (
         <Card>
           <CardContent className="p-5 space-y-3">

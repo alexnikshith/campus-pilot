@@ -571,6 +571,23 @@ export const adminService = {
     );
     return res.data.data;
   },
+  async getBroadcasts(): Promise<
+    {
+      title: string;
+      message: string;
+      actor_name: string;
+      link: string;
+      recipient_count: number;
+      read_count: number;
+      created_at: string;
+    }[]
+  > {
+    const res = await apiClient.get<ApiResponse<any[]>>('/admin/broadcasts');
+    return res.data.data;
+  },
+  async deleteBroadcast(title: string, message: string): Promise<void> {
+    await apiClient.delete('/admin/broadcasts', { params: { title, message } });
+  },
   async getTickets(): Promise<any[]> {
     const res = await apiClient.get<ApiResponse<any[]>>('/admin/tickets');
     return res.data.data;
