@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   Sparkles,
@@ -18,6 +18,7 @@ import {
   Building2,
   GraduationCap,
   ShieldCheck,
+  Download,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { cn } from '../../lib/utils';
@@ -35,6 +36,30 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [installPrompt, setInstallPrompt] = useState<any>(null);
+
+  useEffect(() => {
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    const onAppInstalled = () => setInstallPrompt(null);
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onAppInstalled);
+    };
+  }, []);
+
+  const handleInstallApp = async () => {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    const choice = await installPrompt.userChoice;
+    if (choice?.outcome === 'accepted') {
+      setInstallPrompt(null);
+    }
+  };
 
   const handleLogout = () => {
     logout();
@@ -281,6 +306,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </>
         )}
       </div>
+
+      {/* Optional Install App CTA (shows when Brave/Chrome/Edge marks app installable) */}
+      {installPrompt && (
+        <div className="px-3 pb-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleInstallApp}
+            className={cn(
+              'w-full flex items-center justify-center gap-2 rounded-xl bg-brand-50 border border-brand-300 text-brand-400 hover:bg-brand-400 hover:text-white transition-colors font-semibold text-xs shadow-xs',
+              isCollapsed ? 'h-9 px-0' : 'py-2 px-3'
+            )}
+            title="Install CampusPilot as a Desktop/Mobile App"
+          >
+            <Download className="w-3.5 h-3.5 shrink-0" />
+            {!isCollapsed && <span>Install App</span>}
+          </button>
+        </div>
+      )}
 
       {/* 4. User Profile Footer */}
       <div className="p-3 border-t border-slate-800 bg-slate-950/70 shrink-0">
