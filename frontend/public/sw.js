@@ -1,5 +1,5 @@
 // CampusPilot Service Worker — enables installable PWA without caching stale API data.
-const CACHE_NAME = 'campuspilot-shell-v1';
+const CACHE_NAME = 'campuspilot-shell-v2';
 const SHELL_ASSETS = ['/', '/index.html', '/favicon.svg', '/manifest.webmanifest', '/pwa-192x192.png', '/pwa-512x512.png'];
 
 self.addEventListener('install', (event) => {

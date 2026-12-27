@@ -1,6 +1,6 @@
 {
-  "name": "CampusPilot — AI Campus & Placement Super-App",
-  "short_name": "CampusPilot",
+  "name": "Amrita Campus Pilot",
+  "short_name": "Amrita Campus Pilot",
   "description": "AI-powered placement prep, mock interviews, ATS resume scanner, coding practice, opportunities, marketplace, community, and hostel services.",
   "id": "/",
   "start_url": "/dashboard",
