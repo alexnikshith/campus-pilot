@@ -8,6 +8,7 @@ interface AuthContextType {
   isLoading: boolean;
   isAuthenticated: boolean;
   login: (credentials: UserLoginRequest) => Promise<void>;
+  demoLogin: (role: 'student' | 'admin') => Promise<void>;
   register: (payload: UserRegisterRequest) => Promise<void>;
   logout: () => void;
   updateUser: (updates: Partial<AuthUser>) => void;
@@ -137,6 +138,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const demoLogin = async (role: 'student' | 'admin') => {
+    setIsLoading(true);
+    try {
+      const response = await apiClient.post<ApiResponse<TokenResponse>>('/auth/demo-login', { role });
+      const accessToken = response.data.data?.access_token;
+      if (!accessToken) {
+        throw new Error('Demo login succeeded but no access token was returned.');
+      }
+      await hydrateSessionFromToken(accessToken);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const register = async (payload: UserRegisterRequest) => {
     setIsLoading(true);
     try {
@@ -195,6 +210,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoading,
         isAuthenticated: !!token && !!user,
         login,
+        demoLogin,
         register,
         logout,
         updateUser,

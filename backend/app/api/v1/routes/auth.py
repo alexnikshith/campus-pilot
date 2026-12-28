@@ -1,7 +1,22 @@
+import secrets
 from fastapi import APIRouter, Depends, Request, status
+from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
+from app.core.demo import (
+    DEMO_ADMIN_EMAIL,
+    DEMO_CAMPUS_NAME,
+    DEMO_STUDENT_EMAIL,
+)
+from app.core.security import create_access_token, get_password_hash
 from app.db.session import get_db
+from app.models.user import StudentProfile
+
+
+class DemoLoginRequest(BaseModel):
+    role: str = Field(default="student", pattern="^(student|admin)$")
 from app.api.deps import (
     get_client_ip,
     get_current_active_user,
@@ -71,6 +86,75 @@ def login(
         success=True,
         data=token_response,
         message="Authentication successful."
+    )
+
+
+@router.post(
+    "/demo-login",
+    response_model=ResponseEnvelope[TokenResponse],
+    status_code=status.HTTP_200_OK,
+    summary="Start a sandboxed read-only Demo Preview session"
+)
+def demo_login(
+    payload: DemoLoginRequest,
+    db: Session = Depends(get_db)
+) -> ResponseEnvelope[TokenResponse]:
+    """
+    Issues a session for an isolated @campuspilot.demo sandbox account.
+    Demo accounts NEVER see real user details or mutate real campus data.
+    """
+    email = DEMO_ADMIN_EMAIL if payload.role == "admin" else DEMO_STUDENT_EMAIL
+    display_name = "Demo Admin Preview" if payload.role == "admin" else "Demo Student Preview"
+    user = db.scalar(select(User).where(User.email == email))
+    if not user:
+        user = User(
+            full_name=display_name,
+            email=email,
+            password_hash=get_password_hash(secrets.token_urlsafe(32)),
+            role=payload.role,
+            campus_name=DEMO_CAMPUS_NAME,
+            is_active=True,
+        )
+        db.add(user)
+        db.flush()
+        db.add(
+            StudentProfile(
+                user_id=user.id,
+                degree="B.Tech",
+                branch="Computer Science & Engineering",
+                graduation_year=2027,
+                cgpa=8.2,
+                skills=["Python", "SQL", "Data Structures", "React", "Git"],
+                target_roles=["Software Development Engineer (SDE-1)"],
+                preferred_locations=["Bangalore", "Hyderabad"],
+            )
+        )
+        db.commit()
+        db.refresh(user)
+    elif not user.is_active or user.role != payload.role:
+        user.is_active = True
+        user.role = payload.role
+        user.campus_name = DEMO_CAMPUS_NAME
+        db.commit()
+        db.refresh(user)
+
+    access_token = create_access_token(
+        subject=str(user.id),
+        claims={
+            "role": user.role,
+            "campus_name": user.campus_name,
+            "is_demo": True,
+        },
+    )
+    return ResponseEnvelope(
+        success=True,
+        data=TokenResponse(
+            access_token=access_token,
+            token_type="bearer",
+            expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+            user=UserResponse.model_validate(user),
+        ),
+        message=f"Entered {payload.role.title()} Demo Preview Mode (sandboxed).",
     )
 
 

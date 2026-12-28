@@ -5,6 +5,15 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_active_user, require_role
 from app.core.campus import campuses_match
+from app.core.demo import (
+    ensure_not_demo,
+    get_demo_broadcasts,
+    get_demo_marketplace,
+    get_demo_stats,
+    get_demo_tickets,
+    get_demo_users,
+    is_demo_user,
+)
 from app.core.exceptions import BadRequestException, EntityNotFoundException
 from app.services.notification_service import create_notification
 from app.db.session import get_db
@@ -115,6 +124,12 @@ def get_admin_stats(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(["admin", "campus_staff"])),
 ):
+    if is_demo_user(current_user):
+        return ResponseEnvelope(
+            success=True,
+            data=AdminStatsResponse(**get_demo_stats()),
+            message="Demo sandbox metrics retrieved",
+        )
     stats = AdminStatsResponse(
         total_users=db.scalar(select(func.count(User.id))) or 0,
         total_students=db.scalar(select(func.count(User.id)).where(User.role == "student")) or 0,
@@ -140,6 +155,12 @@ def list_campus_users(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(["admin", "campus_staff"])),
 ):
+    if is_demo_user(current_user):
+        return ResponseEnvelope(
+            success=True,
+            data=get_demo_users(),
+            message="Demo sandbox users retrieved (real user details hidden)",
+        )
     stmt = select(User).order_by(User.created_at.desc())
     if current_user.role == "campus_staff":
         stmt = stmt.where(User.campus_name == current_user.campus_name)
@@ -166,6 +187,7 @@ def update_user_role(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(["admin"])),
 ):
+    ensure_not_demo(current_user)
     target_user = db.get(User, user_id)
     if not target_user:
         raise EntityNotFoundException("User", user_id)
@@ -223,6 +245,7 @@ def add_question_to_bank(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(["admin", "campus_staff"])),
 ):
+    ensure_not_demo(current_user)
     q = Question(
         subject=payload.subject,
         topic=payload.topic,
@@ -252,6 +275,7 @@ def verify_opportunity(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(["admin", "campus_staff"])),
 ):
+    ensure_not_demo(current_user)
     opp = db.get(Opportunity, opportunity_id)
     if not opp:
         raise EntityNotFoundException("Opportunity", opportunity_id)
@@ -269,6 +293,12 @@ def list_all_marketplace_for_moderation(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(["admin", "campus_staff"])),
 ):
+    if is_demo_user(current_user):
+        return ResponseEnvelope(
+            success=True,
+            data=get_demo_marketplace(),
+            message="Demo sandbox marketplace queue retrieved",
+        )
     stmt = select(MarketplaceItem).order_by(MarketplaceItem.created_at.desc())
     if current_user.role == "campus_staff":
         stmt = stmt.where(MarketplaceItem.campus_name == current_user.campus_name)
@@ -298,6 +328,7 @@ def moderate_marketplace_item(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(["admin", "campus_staff"])),
 ):
+    ensure_not_demo(current_user)
     item = db.get(MarketplaceItem, item_id)
     if not item:
         raise EntityNotFoundException("MarketplaceItem", item_id)
@@ -317,6 +348,7 @@ def update_user_status(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(["admin"])),
 ):
+    ensure_not_demo(current_user)
     target_user = db.get(User, user_id)
     if not target_user:
         raise EntityNotFoundException("User", user_id)
@@ -348,6 +380,7 @@ def delete_user_account(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(["admin"])),
 ):
+    ensure_not_demo(current_user)
     target_user = db.get(User, user_id)
     if not target_user:
         raise EntityNotFoundException("User", user_id)
@@ -379,6 +412,7 @@ def broadcast_announcement(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(["admin"])),
 ):
+    ensure_not_demo(current_user)
     stmt = select(User).where(User.is_active == True)  # noqa: E712
     if payload.audience == "student":
         stmt = stmt.where(User.role == "student")
@@ -412,6 +446,12 @@ def list_previous_broadcasts(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(["admin"])),
 ):
+    if is_demo_user(current_user):
+        return ResponseEnvelope(
+            success=True,
+            data=get_demo_broadcasts(),
+            message="Demo sandbox broadcasts retrieved",
+        )
     rows = db.scalars(
         select(Notification)
         .where(Notification.type == "announcement")
@@ -452,6 +492,7 @@ def delete_broadcast(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(["admin"])),
 ):
+    ensure_not_demo(current_user)
     result = db.execute(
         delete(Notification).where(
             Notification.type == "announcement",
@@ -472,6 +513,12 @@ def list_all_facility_tickets(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(["admin", "campus_staff"])),
 ):
+    if is_demo_user(current_user):
+        return ResponseEnvelope(
+            success=True,
+            data=get_demo_tickets(),
+            message="Demo sandbox facility tickets retrieved",
+        )
     stmt = select(FacilityTicket).order_by(FacilityTicket.created_at.desc())
     tickets = db.scalars(stmt).all()
     data = [
@@ -499,6 +546,7 @@ def update_facility_ticket_status(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(["admin", "campus_staff"])),
 ):
+    ensure_not_demo(current_user)
     ticket = db.get(FacilityTicket, ticket_id)
     if not ticket:
         raise EntityNotFoundException("FacilityTicket", ticket_id)
@@ -528,6 +576,7 @@ def delete_opportunity_admin(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(["admin"])),
 ):
+    ensure_not_demo(current_user)
     opp = db.get(Opportunity, opportunity_id)
     if not opp:
         raise EntityNotFoundException("Opportunity", opportunity_id)
@@ -546,6 +595,7 @@ def delete_marketplace_item_admin(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role(["admin"])),
 ):
+    ensure_not_demo(current_user)
     item = db.get(MarketplaceItem, item_id)
     if not item:
         raise EntityNotFoundException("MarketplaceItem", item_id)

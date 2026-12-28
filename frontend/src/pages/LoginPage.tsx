@@ -6,7 +6,7 @@ import { useToast } from '../context/ToastContext';
 import { Button, Input, Card, CardContent, Modal } from '../components/ui';
 
 export const LoginPage: React.FC = () => {
-  const { login } = useAuth();
+  const { login, demoLogin } = useAuth();
   const { error: toastError, success: toastSuccess } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -14,6 +14,7 @@ export const LoginPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [demoLoading, setDemoLoading] = useState<'student' | 'admin' | null>(null);
   const [showForgotModal, setShowForgotModal] = useState(false);
   const [formErrors, setFormErrors] = useState<{ email?: string; password?: string }>({});
 
@@ -49,15 +50,20 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const handleDemoFill = (demoRole: 'student' | 'admin') => {
-    if (demoRole === 'student') {
-      setEmail('student@apex.edu');
-      setPassword('Placement@2026!');
-    } else {
-      setEmail('admin@apex.edu');
-      setPassword('AdminMaster@2026!');
-    }
+  const handleDemoLaunch = async (demoRole: 'student' | 'admin') => {
+    setDemoLoading(demoRole);
     setFormErrors({});
+    try {
+      await demoLogin(demoRole);
+      toastSuccess(
+        `Entered ${demoRole === 'admin' ? 'Admin' : 'Student'} Demo Preview (sample data only).`
+      );
+      navigate(demoRole === 'admin' ? '/admin' : '/dashboard', { replace: true });
+    } catch (err: any) {
+      toastError(err?.message || 'Could not start demo preview right now.');
+    } finally {
+      setDemoLoading(null);
+    }
   };
 
   return (
@@ -129,27 +135,36 @@ export const LoginPage: React.FC = () => {
               </Button>
             </form>
 
-            {/* Demo Credential Quick-Fill */}
-            <div className="mt-6 pt-5 border-t border-slate-800 text-center space-y-2">
+            {/* Sandboxed Demo Preview Launch */}
+            <div className="mt-6 pt-5 border-t border-slate-800 text-center space-y-2.5">
               <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                Quick Demo Fill
+                Try Interactive Demo (Read-Only)
               </p>
               <div className="flex justify-center gap-2">
-                <button
+                <Button
                   type="button"
-                  onClick={() => handleDemoFill('student')}
-                  className="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
+                  variant="outline"
+                  size="sm"
+                  isLoading={demoLoading === 'student'}
+                  disabled={demoLoading !== null || isLoading}
+                  onClick={() => handleDemoLaunch('student')}
                 >
                   Student Demo
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
-                  onClick={() => handleDemoFill('admin')}
-                  className="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
+                  variant="outline"
+                  size="sm"
+                  isLoading={demoLoading === 'admin'}
+                  disabled={demoLoading !== null || isLoading}
+                  onClick={() => handleDemoLaunch('admin')}
                 >
                   Admin Demo
-                </button>
+                </Button>
               </div>
+              <p className="text-[10.5px] text-slate-400">
+                Uses sample data only — real user details &amp; internal controls stay protected.
+              </p>
             </div>
           </CardContent>
         </Card>

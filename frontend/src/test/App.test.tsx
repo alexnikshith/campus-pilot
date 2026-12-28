@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import App from '../App';
 
-describe('PlacementPilot Shell & Authentication Flow', () => {
+describe('CampusPilot Shell & Authentication Flow', () => {
   it('mounts the app and redirects unauthenticated users to the LoginPage', async () => {
     render(<App />);
     // Brand header check
-    const brandTitles = await screen.findAllByText(/Placement/i);
+    const brandTitles = await screen.findAllByText(/Campus/i);
     expect(brandTitles.length).toBeGreaterThanOrEqual(1);
 
     // Login page prompt checks
@@ -15,16 +15,12 @@ describe('PlacementPilot Shell & Authentication Flow', () => {
     expect(screen.getByLabelText(/^Password$/i)).toBeInTheDocument();
   });
 
-  it('allows quick demo credential auto-fill for student and admin', async () => {
+  it('renders sandboxed Student Demo and Admin Demo preview buttons', async () => {
     render(<App />);
 
-    const studentDemoBtn = await screen.findByRole('button', { name: /Student Demo/i });
-    expect(studentDemoBtn).toBeInTheDocument();
-
-    fireEvent.click(studentDemoBtn);
-
-    const emailInput = screen.getByLabelText(/College Email/i) as HTMLInputElement;
-    expect(emailInput.value).toBe('student@apex.edu');
+    expect(await screen.findByRole('button', { name: /Student Demo/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Admin Demo/i })).toBeInTheDocument();
+    expect(screen.getByText(/sample data only/i)).toBeInTheDocument();
   });
 
   it('renders link to create new student account', async () => {
