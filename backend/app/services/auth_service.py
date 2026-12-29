@@ -1,6 +1,11 @@
 from datetime import timedelta
 from sqlalchemy.orm import Session
 
+from app.core.amrita_email import (
+    is_allowed_amrita_email,
+    is_campus_restriction_enabled,
+    parse_amrita_email,
+)
 from app.core.config import settings
 from app.core.security import get_password_hash, verify_password, create_access_token
 from app.core.exceptions import (
@@ -35,6 +40,13 @@ class AuthService:
         """
         normalized_email = request.email.strip().lower()
 
+        if is_campus_restriction_enabled():
+            allowed, reason = is_allowed_amrita_email(normalized_email)
+            if not allowed:
+                raise BadRequestException(message=reason or "Only Amrita Coimbatore emails are allowed.")
+
+        parsed_meta = parse_amrita_email(normalized_email)
+
         if self.repo.email_exists(db, normalized_email):
             raise ConflictException(
                 message=f"A user with email '{normalized_email}' is already registered."
@@ -42,21 +54,26 @@ class AuthService:
 
         hashed_password = get_password_hash(request.password)
 
+        resolved_campus = str(parsed_meta.get("campus_name") or request.campus_name.strip())
+        resolved_degree = str(parsed_meta.get("degree") or request.degree or "B.Tech")
+        resolved_branch = str(parsed_meta.get("branch") or request.branch or "Computer Science and Engineering")
+        resolved_grad_year = int(parsed_meta.get("graduation_year") or request.graduation_year or 2027)
+
         new_user = User(
             email=normalized_email,
             full_name=request.full_name.strip(),
             password_hash=hashed_password,
             role=request.role,
-            campus_name=request.campus_name.strip(),
+            campus_name=resolved_campus,
             is_active=True
         )
 
         initial_profile = None
         if request.role == "student":
             initial_profile = StudentProfile(
-                degree=request.degree or "B.Tech",
-                branch=request.branch or "Computer Science and Engineering",
-                graduation_year=request.graduation_year or 2026,
+                degree=resolved_degree,
+                branch=resolved_branch,
+                graduation_year=resolved_grad_year,
                 skills=[],
                 target_roles=[],
                 preferred_locations=[],

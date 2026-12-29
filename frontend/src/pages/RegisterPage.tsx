@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { GraduationCap, Mail, Lock, User, Building2, ArrowRight } from 'lucide-react';
+import { GraduationCap, Mail, Lock, User, Building2, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Button, Input, Card, CardContent } from '../components/ui';
 import apiClient from '../lib/api';
+import { AMRITA_CAMPUS_NAME, parseAmritaEmail, validateAmritaEmail } from '../utils/amritaEmail';
 
 export const RegisterPage: React.FC = () => {
   const { register: registerUser } = useAuth();
@@ -16,10 +17,13 @@ export const RegisterPage: React.FC = () => {
     fullName: '',
     email: '',
     password: '',
-    campusName: '',
+    campusName: AMRITA_CAMPUS_NAME,
     department: 'Computer Science and Engineering',
+    degree: 'B.Tech',
+    graduationYear: 2027,
     academicYear: 3,
   });
+  const detectedMeta = parseAmritaEmail(formData.email);
 
   useEffect(() => {
     apiClient
@@ -39,10 +43,9 @@ export const RegisterPage: React.FC = () => {
   const validate = (): boolean => {
     const errs: Record<string, string> = {};
     if (!formData.fullName.trim()) errs.fullName = 'Full name is required';
-    if (!formData.email.trim()) {
-      errs.email = 'Email address is required';
-    } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
-      errs.email = 'Please enter a valid email address';
+    const emailCheck = validateAmritaEmail(formData.email);
+    if (!emailCheck.valid) {
+      errs.email = emailCheck.error || 'Only official Amrita Coimbatore emails are allowed.';
     }
     if (!formData.password) {
       errs.password = 'Password is required';
@@ -69,13 +72,17 @@ export const RegisterPage: React.FC = () => {
     setIsLoading(true);
     try {
       const currentYear = new Date().getFullYear();
-      const gradYear = currentYear + Math.max(0, 4 - Number(formData.academicYear));
+      const gradYear =
+        detectedMeta?.graduationYear ||
+        formData.graduationYear ||
+        currentYear + Math.max(0, 4 - Number(formData.academicYear));
       await registerUser({
         full_name: formData.fullName.trim(),
         email: formData.email.trim(),
         password: formData.password,
-        campus_name: formData.campusName.trim(),
-        branch: formData.department,
+        campus_name: detectedMeta?.campusName || formData.campusName.trim() || AMRITA_CAMPUS_NAME,
+        degree: detectedMeta?.degree || formData.degree,
+        branch: detectedMeta?.branch || formData.department,
         graduation_year: gradYear,
       });
 
@@ -120,18 +127,42 @@ export const RegisterPage: React.FC = () => {
               />
 
               <Input
-                label="College Email"
+                label="Amrita College Email"
                 type="email"
-                placeholder="student@campus.edu"
+                placeholder="cb.sc.u4cseXXXXX@cb.students.amrita.edu"
                 value={formData.email}
                 onChange={(e) => {
-                  setFormData({ ...formData, email: e.target.value });
+                  const nextEmail = e.target.value;
+                  const meta = parseAmritaEmail(nextEmail);
+                  setFormData((prev) => ({
+                    ...prev,
+                    email: nextEmail,
+                    campusName: meta?.campusName || prev.campusName,
+                    degree: meta?.degree || prev.degree,
+                    department: meta?.branch || prev.department,
+                    graduationYear: meta?.graduationYear || prev.graduationYear,
+                  }));
                   if (errors.email) setErrors({ ...errors, email: '' });
                 }}
                 error={errors.email}
+                helperText="UG, PG, Integrated & PhD (@cb.students.amrita.edu) or Faculty (@cb.amrita.edu)"
                 leftIcon={<Mail className="w-4 h-4" />}
                 required
               />
+
+              {detectedMeta && (detectedMeta.degree || detectedMeta.branch || detectedMeta.graduationYear) && (
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 space-y-1">
+                  <p className="font-bold flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                    Amrita Coimbatore ID Detected!
+                  </p>
+                  <p className="text-[11px] text-emerald-700">
+                    {detectedMeta.degree && <>Degree: <strong>{detectedMeta.degree}</strong> • </>}
+                    {detectedMeta.branch && <>Branch: <strong>{detectedMeta.branch}</strong> • </>}
+                    {detectedMeta.graduationYear && <>Batch: <strong>{detectedMeta.graduationYear}</strong></>}
+                  </p>
+                </div>
+              )}
 
               <Input
                 label="Password"

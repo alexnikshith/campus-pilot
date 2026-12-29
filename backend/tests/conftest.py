@@ -1,5 +1,8 @@
+import os
 import pytest
 from sqlalchemy import create_engine
+
+os.environ.setdefault("ENFORCE_CAMPUS_EMAIL_DOMAIN", "false")
 from sqlalchemy.orm import sessionmaker, Session
 from sqlalchemy.pool import StaticPool
 from fastapi.testclient import TestClient
