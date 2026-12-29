@@ -1,3 +1,5 @@
+import csv
+import io
 from datetime import datetime, timezone
 from typing import List, Optional
 from fastapi import APIRouter, Depends, Query, status
@@ -14,7 +16,7 @@ from app.models.campus_event import CampusEvent, CampusEventRSVP
 from app.models.community import CampusClub, ClubEvent, ClubEventRSVP
 from app.models.opportunity import Opportunity
 from app.models.study_plan import StudyPlan, StudyPlanTask
-from app.models.user import User
+from app.models.user import StudentProfile, User
 from app.schemas.common import ResponseEnvelope
 
 router = APIRouter(prefix="/calendar", tags=["Events & Placement Calendar"])
@@ -291,6 +293,106 @@ def toggle_campus_event_rsvp(
         success=True,
         data={"event_id": event_id, "is_rsvped": is_rsvped, "rsvp_count": count},
         message="RSVP confirmed!" if is_rsvped else "RSVP removed.",
+    )
+
+
+@router.get("/events/{event_id}/attendees", response_model=ResponseEnvelope[List[dict]])
+def list_campus_event_attendees(
+    event_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["admin", "campus_staff"])),
+):
+    ensure_not_demo(current_user)
+    _ensure_tables()
+    ev = db.get(CampusEvent, event_id)
+    if not ev:
+        raise EntityNotFoundException("CampusEvent", event_id)
+
+    rsvps = db.scalars(
+        select(CampusEventRSVP)
+        .where(CampusEventRSVP.event_id == event_id)
+        .order_by(CampusEventRSVP.created_at.desc())
+    ).all()
+    user_ids = [r.user_id for r in rsvps]
+    users_map = (
+        {u.id: u for u in db.scalars(select(User).where(User.id.in_(user_ids))).all()}
+        if user_ids
+        else {}
+    )
+    profiles_map = (
+        {p.user_id: p for p in db.scalars(select(StudentProfile).where(StudentProfile.user_id.in_(user_ids))).all()}
+        if user_ids
+        else {}
+    )
+
+    data = []
+    for r in rsvps:
+        u = users_map.get(r.user_id)
+        if not u:
+            continue
+        p = profiles_map.get(u.id)
+        data.append({
+            "user_id": u.id,
+            "full_name": u.full_name,
+            "email": u.email,
+            "branch": p.branch if p else "",
+            "degree": p.degree if p else "",
+            "graduation_year": p.graduation_year if p else None,
+            "rsvped_at": r.created_at.isoformat() if r.created_at else "",
+        })
+    return ResponseEnvelope(success=True, data=data, message="Event attendees retrieved")
+
+
+@router.get("/events/{event_id}/attendees.csv")
+def export_campus_event_attendees_csv(
+    event_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["admin", "campus_staff"])),
+):
+    ensure_not_demo(current_user)
+    _ensure_tables()
+    ev = db.get(CampusEvent, event_id)
+    if not ev:
+        raise EntityNotFoundException("CampusEvent", event_id)
+
+    rsvps = db.scalars(
+        select(CampusEventRSVP)
+        .where(CampusEventRSVP.event_id == event_id)
+        .order_by(CampusEventRSVP.created_at.desc())
+    ).all()
+    user_ids = [r.user_id for r in rsvps]
+    users_map = (
+        {u.id: u for u in db.scalars(select(User).where(User.id.in_(user_ids))).all()}
+        if user_ids
+        else {}
+    )
+    profiles_map = (
+        {p.user_id: p for p in db.scalars(select(StudentProfile).where(StudentProfile.user_id.in_(user_ids))).all()}
+        if user_ids
+        else {}
+    )
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["Name", "Email", "Branch", "Degree", "Graduation Year", "RSVP Time"])
+    for r in rsvps:
+        u = users_map.get(r.user_id)
+        if not u:
+            continue
+        p = profiles_map.get(u.id)
+        writer.writerow([
+            u.full_name,
+            u.email,
+            p.branch if p else "",
+            p.degree if p else "",
+            p.graduation_year if p and p.graduation_year else "",
+            r.created_at.strftime("%Y-%m-%d %H:%M") if r.created_at else "",
+        ])
+
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="event-{event_id}-attendees.csv"'},
     )
 
 

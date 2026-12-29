@@ -10,6 +10,7 @@ import {
   MapPin,
   Plus,
   Trash2,
+  Users,
 } from 'lucide-react';
 import { Badge, Button, Card, CardContent, Input, Modal, Skeleton } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
@@ -60,6 +61,41 @@ export const CalendarPage: React.FC = () => {
   const [fUrl, setFUrl] = useState('');
   const [fDesc, setFDesc] = useState('');
   const [saving, setSaving] = useState(false);
+
+  // Admin / Staff Attendees modal
+  const [attendeeEvent, setAttendeeEvent] = useState<CalendarEventRecord | null>(null);
+  const [attendees, setAttendees] = useState<
+    { user_id: number; full_name: string; email: string; branch: string; degree: string; graduation_year: number | null; rsvped_at: string }[]
+  >([]);
+  const [loadingAttendees, setLoadingAttendees] = useState(false);
+  const [exportingAttendees, setExportingAttendees] = useState(false);
+
+  const openAttendees = async (ev: CalendarEventRecord) => {
+    setAttendeeEvent(ev);
+    setLoadingAttendees(true);
+    setAttendees([]);
+    try {
+      const list = await calendarService.getCampusEventAttendees(ev.source_id);
+      setAttendees(list);
+    } catch (err: any) {
+      toastError(err?.message || 'Could not load attendees (disabled in Demo Mode).');
+    } finally {
+      setLoadingAttendees(false);
+    }
+  };
+
+  const handleExportAttendees = async () => {
+    if (!attendeeEvent) return;
+    setExportingAttendees(true);
+    try {
+      await calendarService.exportCampusEventAttendeesCsv(attendeeEvent.source_id);
+      toastSuccess('Attendees CSV downloaded!');
+    } catch (err: any) {
+      toastError(err?.message || 'Could not export attendees.');
+    } finally {
+      setExportingAttendees(false);
+    }
+  };
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -342,18 +378,28 @@ export const CalendarPage: React.FC = () => {
                         </div>
 
                         <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800">
-                          {isRsvpEvent ? (
-                            <Button
-                              variant={ev.has_rsvped ? 'success' : 'primary'}
-                              size="sm"
-                              leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
-                              onClick={() => handleRsvp(ev)}
-                            >
-                              {ev.has_rsvped ? 'Going' : 'RSVP'}
-                            </Button>
-                          ) : (
-                            <span />
-                          )}
+                          <div className="flex items-center gap-2">
+                            {isRsvpEvent && (
+                              <Button
+                                variant={ev.has_rsvped ? 'success' : 'primary'}
+                                size="sm"
+                                leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
+                                onClick={() => handleRsvp(ev)}
+                              >
+                                {ev.has_rsvped ? 'Going' : 'RSVP'}
+                              </Button>
+                            )}
+                            {canHostEvents && ev.is_official && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                leftIcon={<Users className="w-3.5 h-3.5" />}
+                                onClick={() => openAttendees(ev)}
+                              >
+                                Attendees
+                              </Button>
+                            )}
+                          </div>
 
                           {ev.registration_url ? (
                             <a
@@ -383,6 +429,58 @@ export const CalendarPage: React.FC = () => {
             </div>
           ))}
         </div>
+      )}
+
+      {/* Admin / Staff Attendees Modal */}
+      {canHostEvents && attendeeEvent && (
+        <Modal
+          isOpen={true}
+          onClose={() => setAttendeeEvent(null)}
+          size="lg"
+          title={`Attendees — ${attendeeEvent.title}`}
+          description={`${attendees.length} student(s) RSVPed`}
+          footer={
+            <div className="flex items-center justify-between w-full">
+              <Button variant="outline" size="sm" onClick={() => setAttendeeEvent(null)}>
+                Close
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={attendees.length === 0}
+                isLoading={exportingAttendees}
+                leftIcon={<Download className="w-3.5 h-3.5" />}
+                onClick={handleExportAttendees}
+              >
+                Export CSV
+              </Button>
+            </div>
+          }
+        >
+          {loadingAttendees ? (
+            <Skeleton className="h-28 rounded-xl" />
+          ) : attendees.length === 0 ? (
+            <p className="text-xs text-slate-400 text-center py-6">No students have RSVPed yet.</p>
+          ) : (
+            <div className="space-y-2 max-h-80 overflow-y-auto sidebar-scroll">
+              {attendees.map((a) => (
+                <div
+                  key={a.user_id}
+                  className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <p className="font-bold text-slate-100 truncate">{a.full_name}</p>
+                    <p className="text-[11px] text-slate-400 truncate">{a.email}</p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {a.branch && <Badge variant="brand">{a.branch}</Badge>}
+                    {a.graduation_year && <Badge variant="outline">{a.graduation_year}</Badge>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Modal>
       )}
 
       {/* Admin / Staff Create Campus Event Modal */}

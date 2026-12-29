@@ -775,6 +775,31 @@ export const calendarService = {
   async deleteCampusEvent(eventId: number): Promise<void> {
     await apiClient.delete(`/calendar/events/${eventId}`);
   },
+  async getCampusEventAttendees(eventId: number): Promise<
+    {
+      user_id: number;
+      full_name: string;
+      email: string;
+      branch: string;
+      degree: string;
+      graduation_year: number | null;
+      rsvped_at: string;
+    }[]
+  > {
+    const res = await apiClient.get<ApiResponse<any[]>>(`/calendar/events/${eventId}/attendees`);
+    return res.data.data;
+  },
+  async exportCampusEventAttendeesCsv(eventId: number): Promise<void> {
+    const res = await apiClient.get(`/calendar/events/${eventId}/attendees.csv`, { responseType: 'blob' });
+    const url = window.URL.createObjectURL(new Blob([res.data], { type: 'text/csv;charset=utf-8;' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `event-${eventId}-attendees.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+  },
   async downloadIcs(options?: { includeStudy?: boolean; includeDeadlines?: boolean }): Promise<void> {
     const res = await apiClient.get('/calendar/export.ics', {
       params: {
