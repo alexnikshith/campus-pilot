@@ -43,8 +43,6 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobileNav }) => {
         return 'Placement Dashboard';
       case '/assessments':
         return 'Diagnostic Readiness Assessments';
-      case '/study-plan':
-        return 'Deterministic Study Roadmap';
       case '/coding':
         return 'DSA Coding Practice';
       case '/resume':

@@ -2,7 +2,6 @@ export * from './LoginPage';
 export * from './RegisterPage';
 export * from './DashboardPage';
 export * from './AssessmentsPage';
-export * from './StudyPlanPage';
 export * from './CodingPage';
 export * from './ResumePage';
 export * from './MockInterviewsPage';

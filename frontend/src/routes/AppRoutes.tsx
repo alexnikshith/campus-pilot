@@ -10,7 +10,6 @@ import { NotFoundPage } from '../pages/NotFoundPage';
 // Lazy-load feature pages so initial open only downloads the shell & auth screen
 const DashboardPage = lazy(() => import('../pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
 const AssessmentsPage = lazy(() => import('../pages/AssessmentsPage').then((m) => ({ default: m.AssessmentsPage })));
-const StudyPlanPage = lazy(() => import('../pages/StudyPlanPage').then((m) => ({ default: m.StudyPlanPage })));
 const CodingPage = lazy(() => import('../pages/CodingPage').then((m) => ({ default: m.CodingPage })));
 const ResumePage = lazy(() => import('../pages/ResumePage').then((m) => ({ default: m.ResumePage })));
 const MockInterviewsPage = lazy(() => import('../pages/MockInterviewsPage').then((m) => ({ default: m.MockInterviewsPage })));
@@ -70,7 +69,6 @@ export const AppRoutes: React.FC = () => {
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/assessments" element={<AssessmentsPage />} />
-          <Route path="/study-plan" element={<StudyPlanPage />} />
           <Route path="/coding" element={<CodingPage />} />
           <Route path="/resume" element={<ResumePage />} />
           <Route path="/mock-interviews" element={<MockInterviewsPage />} />

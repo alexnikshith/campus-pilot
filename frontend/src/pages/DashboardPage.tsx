@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import {
   Sparkles,
   ClipboardCheck,
-  CalendarRange,
   Code2,
   FileText,
   Video,
@@ -14,8 +13,6 @@ import {
   ArrowRight,
   TrendingUp,
   Target,
-  CheckCircle2,
-  Clock,
   AlertCircle,
   Megaphone,
   X,
@@ -88,14 +85,6 @@ export const DashboardPage: React.FC = () => {
       href: '/assessments',
       color: 'from-brand-400 to-amber-500',
       action: 'Start Diagnostic',
-    },
-    {
-      title: 'Deterministic Study Plan',
-      desc: 'Algorithmically mapped daily tasks and weekly schedules targeting your assessment gaps.',
-      icon: CalendarRange,
-      href: '/study-plan',
-      color: 'from-brand-300 to-brand-500',
-      action: 'View Roadmap',
     },
     {
       title: 'DSA Coding Sandbox',
@@ -234,12 +223,6 @@ export const DashboardPage: React.FC = () => {
             >
               Take Assessment
             </Button>
-            <Button
-              variant="outline"
-              onClick={() => navigate('/study-plan')}
-            >
-              Today&apos;s Study Tasks
-            </Button>
           </div>
         </div>
       </div>
@@ -272,7 +255,7 @@ export const DashboardPage: React.FC = () => {
       )}
 
       {/* 2. Key Metrics Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card hoverEffect>
           <CardContent className="p-5 flex items-center justify-between">
             <div className="space-y-1">
@@ -297,21 +280,6 @@ export const DashboardPage: React.FC = () => {
             </div>
             <div className="w-12 h-12 rounded-2xl bg-brand-500/10 border border-brand-500/20 flex items-center justify-center text-brand-400">
               <ClipboardCheck className="w-6 h-6" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card hoverEffect>
-          <CardContent className="p-5 flex items-center justify-between">
-            <div className="space-y-1">
-              <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Study Progress</p>
-              <h3 className="text-2xl font-bold text-slate-100">{summary ? `${summary.study_plan_completion_pct}%` : '—'}</h3>
-              <p className="text-[11px] text-emerald-400 flex items-center gap-1">
-                <CheckCircle2 className="w-3 h-3" /> {summary ? `${summary.study_tasks_pending} tasks remaining` : 'Generate roadmap'}
-              </p>
-            </div>
-            <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
-              <Clock className="w-6 h-6" />
             </div>
           </CardContent>
         </Card>
@@ -344,7 +312,7 @@ export const DashboardPage: React.FC = () => {
           <Badge variant="brand">Engine Active</Badge>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {placementModules.map((module) => (
             <Card key={module.title} hoverEffect className="flex flex-col justify-between">
               <CardHeader>

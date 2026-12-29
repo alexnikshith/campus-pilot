@@ -4,7 +4,6 @@ import {
   Sparkles,
   LayoutDashboard,
   ClipboardCheck,
-  CalendarRange,
   Code2,
   FileText,
   Video,
@@ -72,7 +71,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const placementLinks = [
     { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
     { name: 'Diagnostic Assessments', href: '/assessments', icon: ClipboardCheck },
-    { name: 'Deterministic Study Plan', href: '/study-plan', icon: CalendarRange },
     { name: 'DSA Coding Practice', href: '/coding', icon: Code2 },
     { name: 'Resume ATS Analysis', href: '/resume', icon: FileText },
     { name: 'Mock Interviews', href: '/mock-interviews', icon: Video },

@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Briefcase,
-  CalendarRange,
   ClipboardCheck,
   Code2,
   FileText,
@@ -58,7 +57,6 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
     const base: SearchResultItem[] = [
       { id: 'nav-dashboard', group: 'Pages', title: 'Placement Dashboard', subtitle: 'Overview & readiness metrics', href: '/dashboard', icon: LayoutDashboard },
       { id: 'nav-assessments', group: 'Pages', title: 'Diagnostic Assessments', subtitle: 'Timed tests across 6 CS subjects', href: '/assessments', icon: ClipboardCheck },
-      { id: 'nav-study-plan', group: 'Pages', title: 'Deterministic Study Plan', subtitle: 'Daily adaptive preparation roadmap', href: '/study-plan', icon: CalendarRange },
       { id: 'nav-coding', group: 'Pages', title: 'DSA Coding Practice', subtitle: 'Interactive Python sandbox & submissions', href: '/coding', icon: Code2 },
       { id: 'nav-resume', group: 'Pages', title: 'ATS Resume Rubric', subtitle: 'PDF upload & role keyword scoring', href: '/resume', icon: FileText },
       { id: 'nav-interviews', group: 'Pages', title: 'Mock Interviews', subtitle: 'Technical & STAR behavioral drills', href: '/mock-interviews', icon: Video },

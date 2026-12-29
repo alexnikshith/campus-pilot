@@ -21,7 +21,6 @@ describe('Sidebar Navigation Shell', () => {
     renderSidebar(false);
     expect(screen.getByText('Dashboard')).toBeInTheDocument();
     expect(screen.getByText('Diagnostic Assessments')).toBeInTheDocument();
-    expect(screen.getByText('Deterministic Study Plan')).toBeInTheDocument();
     expect(screen.getByText('DSA Coding Practice')).toBeInTheDocument();
     expect(screen.getByText('Resume ATS Analysis')).toBeInTheDocument();
     expect(screen.getByText('Mock Interviews')).toBeInTheDocument();

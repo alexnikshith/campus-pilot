@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
-import { StudyPlanPage } from '../pages/StudyPlanPage';
 import { CodingPage } from '../pages/CodingPage';
 import { OpportunitiesPage } from '../pages/OpportunitiesPage';
 import { ToastProvider } from '../context/ToastContext';
@@ -10,60 +9,6 @@ import * as platformSvc from '../services/platformService';
 describe('Phases 8-21 Platform Modules', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
-  });
-
-  it('renders StudyPlanPage with active roadmap and tasks', async () => {
-    vi.spyOn(platformSvc.studyPlanService, 'getActive').mockResolvedValue({
-      id: 1,
-      user_id: 1,
-      target_role: 'SDE-1',
-      title: 'Operating Systems Priority Roadmap',
-      start_date: '2026-12-23',
-      end_date: '2027-01-05',
-      status: 'active',
-      total_tasks: 2,
-      completed_tasks: 1,
-      completion_percentage: 50,
-      tasks: [
-        {
-          id: 11,
-          study_plan_id: 1,
-          title: 'Deadlock Conditions & Banker Algorithm',
-          description: 'Review Coffman conditions',
-          subject: 'Operating Systems',
-          topic: 'Deadlocks',
-          scheduled_date: '2026-12-23',
-          estimated_minutes: 60,
-          status: 'pending',
-        },
-      ],
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    });
-    vi.spyOn(platformSvc.studyPlanService, 'getStats').mockResolvedValue({
-      has_active_plan: true,
-      active_plan_id: 1,
-      total_tasks: 2,
-      completed_tasks: 1,
-      pending_tasks: 1,
-      completion_percentage: 50,
-      today_tasks_count: 1,
-      today_completed_count: 0,
-      streak_days: 1,
-      total_plans: 1,
-    });
-
-    render(
-      <ToastProvider>
-        <StudyPlanPage />
-      </ToastProvider>
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText('Deterministic Study Planner')).toBeInTheDocument();
-      expect(screen.getByText('Operating Systems Priority Roadmap')).toBeInTheDocument();
-      expect(screen.getByText('Deadlock Conditions & Banker Algorithm')).toBeInTheDocument();
-    });
   });
 
   it('renders CodingPage problem catalog and live editor', async () => {
