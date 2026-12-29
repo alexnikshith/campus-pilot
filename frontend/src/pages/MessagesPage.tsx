@@ -31,6 +31,8 @@ export const MessagesPage: React.FC = () => {
   const [conversations, setConversations] = useState<DMConversationRecord[]>([]);
   const [contacts, setContacts] = useState<DMContactRecord[]>([]);
   const [convSearch, setConvSearch] = useState('');
+  const [memberSearch, setMemberSearch] = useState('');
+  const [memberDropdownOpen, setMemberDropdownOpen] = useState(false);
   const [activePartnerId, setActivePartnerId] = useState<number | null>(() => {
     const p = Number(searchParams.get('partner'));
     return Number.isFinite(p) && p > 0 ? p : null;
@@ -49,6 +51,7 @@ export const MessagesPage: React.FC = () => {
   const [deletingChat, setDeletingChat] = useState(false);
 
   const endRef = useRef<HTMLDivElement>(null);
+  const memberPickerRef = useRef<HTMLDivElement>(null);
 
   const loadSidebar = useCallback(async () => {
     try {
@@ -100,10 +103,26 @@ export const MessagesPage: React.FC = () => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length]);
 
-  // Pressing Esc closes modal/edit first, or exits the active chat back to the Messages lobby
+  // Close member search dropdown on outside click
+  useEffect(() => {
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (memberPickerRef.current && !memberPickerRef.current.contains(e.target as Node)) {
+        setMemberDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
+
+  // Pressing Esc closes modal/edit/dropdown first, or exits the active chat back to the Messages lobby
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      if (memberDropdownOpen) {
+        e.preventDefault();
+        setMemberDropdownOpen(false);
+        return;
+      }
       if (confirmDeleteChat) {
         e.preventDefault();
         setConfirmDeleteChat(false);
@@ -125,7 +144,7 @@ export const MessagesPage: React.FC = () => {
     };
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [confirmDeleteChat, editingMsgId, activePartnerId, setSearchParams]);
+  }, [memberDropdownOpen, confirmDeleteChat, editingMsgId, activePartnerId, setSearchParams]);
 
   const selectPartner = (partnerId: number) => {
     setActivePartnerId(partnerId);
@@ -214,6 +233,16 @@ export const MessagesPage: React.FC = () => {
       .map((c) => ({ id: c.partner_id, full_name: c.partner_name, role: c.partner_role, campus_name: '' }))
       .find((c) => c.id === activePartnerId);
 
+  const filteredContacts = contacts.filter((c) => {
+    const q = memberSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      c.full_name.toLowerCase().includes(q) ||
+      c.role.replace('_', ' ').toLowerCase().includes(q) ||
+      (c.campus_name || '').toLowerCase().includes(q)
+    );
+  });
+
   const filteredConversations = conversations.filter((conv) => {
     const q = convSearch.trim().toLowerCase();
     if (!q) return true;
@@ -250,22 +279,75 @@ export const MessagesPage: React.FC = () => {
           {/* Conversations & Contacts */}
           <Card className="lg:col-span-4 flex flex-col overflow-hidden">
             <CardContent className="p-4 flex flex-col h-full gap-3 overflow-hidden">
-              <div className="shrink-0">
+              <div className="shrink-0 relative" ref={memberPickerRef}>
                 <label className="block text-[10.5px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
                   Start New Chat
                 </label>
-                <select
-                  value={activePartnerId ?? ''}
-                  onChange={(e) => e.target.value && selectPartner(Number(e.target.value))}
-                  className="w-full rounded-xl bg-white border border-slate-700 px-3 py-2 text-xs text-slate-100"
-                >
-                  <option value="">Choose a campus member...</option>
-                  {contacts.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.full_name} ({c.role.replace('_', ' ')})
-                    </option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={memberSearch}
+                    onFocus={() => setMemberDropdownOpen(true)}
+                    onChange={(e) => {
+                      setMemberSearch(e.target.value);
+                      setMemberDropdownOpen(true);
+                    }}
+                    placeholder="Search campus member by name..."
+                    aria-label="Search campus member"
+                    className="w-full rounded-xl bg-white border border-slate-700 pl-8 pr-8 py-2 text-xs text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-400/15"
+                  />
+                  {memberSearch && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMemberSearch('');
+                        setMemberDropdownOpen(true);
+                      }}
+                      aria-label="Clear member search"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-100"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {memberDropdownOpen && (
+                  <div className="absolute left-0 right-0 mt-1.5 max-h-56 overflow-y-auto sidebar-scroll rounded-xl bg-white border border-slate-800 shadow-lg z-30 divide-y divide-slate-800/70">
+                    {filteredContacts.length === 0 ? (
+                      <p className="px-3 py-3 text-xs text-slate-400 text-center">
+                        No matching campus members.
+                      </p>
+                    ) : (
+                      filteredContacts.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => {
+                            selectPartner(c.id);
+                            setMemberSearch('');
+                            setMemberDropdownOpen(false);
+                          }}
+                          className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors ${
+                            activePartnerId === c.id
+                              ? 'bg-brand-50 text-brand-400'
+                              : 'hover:bg-slate-950 text-slate-100'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <p className="font-semibold truncate">{c.full_name}</p>
+                            {c.campus_name && (
+                              <p className="text-[10px] text-slate-400 truncate">{c.campus_name}</p>
+                            )}
+                          </div>
+                          <span className="text-[10px] font-medium capitalize text-slate-400 bg-slate-950 border border-slate-800 px-1.5 py-0.5 rounded-md shrink-0">
+                            {c.role.replace('_', ' ')}
+                          </span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
               </div>
 
               <div className="relative shrink-0">
@@ -316,7 +398,7 @@ export const MessagesPage: React.FC = () => {
               <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-400">
                 <MessageSquare className="w-8 h-8 mb-2 opacity-50" />
                 <p className="text-sm font-semibold text-slate-200">Select a conversation</p>
-                <p className="text-xs mt-1">Or pick any campus member from the dropdown to start chatting.</p>
+                <p className="text-xs mt-1">Or search any campus member above to start chatting.</p>
               </div>
             ) : (
               <>
