@@ -1,6 +1,6 @@
 """
-Amrita Vishwa Vidyapeetham (Coimbatore) email validator & roll-number parser.
-Supports UG, PG, Integrated 5-year, and PhD email formats.
+Strict Amrita Vishwa Vidyapeetham (Coimbatore) email validator & roll-number parser.
+Exact official programme matrix for UG, Integrated, PG, Ph.D., and Faculty/Staff.
 """
 import os
 import re
@@ -8,69 +8,65 @@ from typing import Dict, Optional, Tuple
 
 AMRITA_CAMPUS_NAME = "Amrita Vishwa Vidyapeetham, Coimbatore"
 
-# Flexible Amrita Coimbatore patterns:
-# - Students: cb.sc.u4cse23620@cb.students.amrita.edu, cb.en.u4ece22105@..., cb.p5...@cb.students.amrita.edu
-# - Faculty / Staff: name@cb.amrita.edu
 STUDENT_DOMAIN = "@cb.students.amrita.edu"
 STAFF_DOMAIN = "@cb.amrita.edu"
 
-STUDENT_EMAIL_REGEX = re.compile(
-    r"^cb\.[a-z0-9]+(?:\.[a-z0-9]+)*@cb\.students\.amrita\.edu$"
-)
-STAFF_EMAIL_REGEX = re.compile(
-    r"^[a-z0-9._%+-]+@cb\.amrita\.edu$"
-)
+VALID_SCHOOLS = ("en", "sc", "ag", "ps", "mc", "ah", "bu")
 
-# Roll-number extraction pattern: cb.<school>.<prog><dept><yy><roll> or cb.<prog><dept><yy><roll>
-ROLL_PARSE_REGEX = re.compile(
-    r"^cb\.(?:[a-z]{2,4}\.)?(?P<prog>u4|u3|u5|p5|i5|p2|p1|m2|d2|ph|r\d)(?P<dept>[a-z]{2,4})(?P<yy>\d{2})\d+"
-)
-
+# Exact programme code -> (Degree label, duration years)
 PROGRAM_MAP: Dict[str, Tuple[str, int]] = {
-    "u4": ("B.Tech", 4),
-    "u3": ("B.Sc / B.A", 3),
-    "u5": ("Integrated 5-Yr", 5),
-    "i5": ("Integrated M.Sc / 5-Yr", 5),
-    "p5": ("Integrated 5-Yr", 5),
-    "p2": ("M.Tech / PG", 2),
-    "m2": ("M.Tech / M.Sc", 2),
+    "u4": ("B.Tech / UG (4-Yr)", 4),
+    "u3": ("UG (3-Yr)", 3),
+    "i5": ("Integrated M.Sc. (5-Yr)", 5),
+    "p5": ("Integrated (5-Yr)", 5),
+    "u5": ("Integrated (5-Yr)", 5),
+    "p2": ("PG (M.Tech / M.Sc / MBA / M.A.)", 2),
+    "m2": ("PG (2-Yr)", 2),
     "p1": ("PG Diploma", 1),
-    "d2": ("PhD", 4),
-    "ph": ("PhD", 4),
 }
 
+# Exact department code -> Official Programme Name
 DEPT_MAP: Dict[str, str] = {
-    "cse": "Computer Science and Engineering",
-    "cs": "Computer Science",
+    # UG Engineering & Sciences
+    "aee": "Aerospace Engineering",
+    "aid": "Artificial Intelligence and Data Science",
     "aie": "Artificial Intelligence and Engineering",
-    "ai": "Artificial Intelligence",
-    "ds": "Data Science",
-    "cys": "Cybersecurity",
-    "cyb": "Cybersecurity",
+    "are": "Automation and Robotics",
+    "che": "Chemical Engineering",
+    "cvl": "Civil Engineering",
+    "cse": "Computer Science and Engineering",
+    "cys": "Cyber Security",
     "cce": "Computer and Communication Engineering",
     "ece": "Electronics and Communication Engineering",
     "eee": "Electrical and Electronics Engineering",
+    "elc": "Electrical and Computer Engineering",
     "eac": "Electronics and Computer Engineering",
-    "me": "Mechanical Engineering",
     "mee": "Mechanical Engineering",
-    "ce": "Civil Engineering",
-    "cie": "Civil Engineering",
-    "che": "Chemical Engineering",
-    "are": "Aerospace Engineering",
-    "aer": "Aerospace Engineering",
-    "ra": "Robotics and Automation",
-    "rae": "Robotics and Automation",
-    "phy": "Physics",
+    "agr": "Agriculture",
+    "fsn": "Food Science and Nutrition",
+    "mac": "Mass Communication",
+    "cmn": "Communication",
+    # Integrated M.Sc.
     "mat": "Mathematics",
-    "chm": "Chemistry",
-    "mba": "Business Administration",
-    "bus": "Management",
-    "mca": "Computer Applications",
-    "bca": "Computer Applications",
-    "com": "Commerce",
-    "eng": "English",
-    "law": "Law",
+    "das": "Data Science",
+    "phy": "Physics",
+    # Postgraduate
+    "sce": "Structural and Construction Engineering",
+    "asb": "MBA (Amrita School of Business)",
+    "asd": "M.Sc. Data Science",
 }
+
+_SCHOOL_ALT = "|".join(VALID_SCHOOLS)
+_PROG_ALT = "u4|u3|i5|p5|u5|p2|m2|p1|d[0-9]|r[0-9]"
+_DEPT_ALT = "|".join(sorted(DEPT_MAP.keys(), key=len, reverse=True))
+
+# Strict student pattern:
+# cb.<school>.<prog><dept><yy><nnn>@cb.students.amrita.edu  (5 digits: 2-digit year + 3-digit roll)
+STRICT_STUDENT_REGEX = re.compile(
+    rf"^cb\.(?P<school>{_SCHOOL_ALT})\.(?P<prog>{_PROG_ALT})(?P<dept>{_DEPT_ALT})(?P<yy>\d{{2}})(?P<roll>\d{{3}})@cb\.students\.amrita\.edu$"
+)
+
+STAFF_EMAIL_REGEX = re.compile(r"^[a-z0-9._%+-]+@cb\.amrita\.edu$")
 
 
 def _allowlist() -> set:
@@ -92,12 +88,16 @@ def is_allowed_amrita_email(email: str) -> Tuple[bool, Optional[str]]:
         return True, None
 
     if normalized.endswith(STUDENT_DOMAIN):
-        if STUDENT_EMAIL_REGEX.match(normalized):
-            return True, None
-        return (
-            False,
-            "Student email must follow Amrita Coimbatore format (e.g., cb.sc.u4cseXXXXX@cb.students.amrita.edu).",
-        )
+        match = STRICT_STUDENT_REGEX.match(normalized)
+        if not match:
+            return (
+                False,
+                "Invalid Amrita Coimbatore roll email. Expected format like cb.en.u4cse23001@cb.students.amrita.edu (valid school, programme, dept & 5-digit roll).",
+            )
+        yy = int(match.group("yy"))
+        if not (15 <= yy <= 35):
+            return False, "Invalid admission year in roll number."
+        return True, None
 
     if normalized.endswith(STAFF_DOMAIN):
         if STAFF_EMAIL_REGEX.match(normalized):
@@ -106,37 +106,44 @@ def is_allowed_amrita_email(email: str) -> Tuple[bool, Optional[str]]:
 
     return (
         False,
-        "Only official Amrita Coimbatore emails (cb...@cb.students.amrita.edu or @cb.amrita.edu) are allowed.",
+        "Only official Amrita Coimbatore emails (@cb.students.amrita.edu or @cb.amrita.edu) are allowed.",
     )
 
 
 def parse_amrita_email(email: str) -> Dict[str, Optional[object]]:
     """
-    Auto-detects campus, degree, branch, and graduation year from an Amrita Coimbatore email.
-    Returns empty dict if not a recognized roll-number format.
+    Auto-detects campus, degree, branch, and graduation year from a valid Amrita Coimbatore email.
     """
     normalized = (email or "").strip().lower()
-    if not (normalized.endswith(STUDENT_DOMAIN) or normalized.endswith(STAFF_DOMAIN)):
-        return {}
+    if normalized.endswith(STAFF_DOMAIN) and STAFF_EMAIL_REGEX.match(normalized):
+        return {"campus_name": AMRITA_CAMPUS_NAME}
 
-    result: Dict[str, Optional[object]] = {"campus_name": AMRITA_CAMPUS_NAME}
-    local = normalized.split("@", 1)[0]
-    match = ROLL_PARSE_REGEX.match(local)
+    match = STRICT_STUDENT_REGEX.match(normalized)
     if not match:
-        return result
+        return {}
 
     prog_code = match.group("prog")
     dept_code = match.group("dept")
     yy = int(match.group("yy"))
-    admit_year = 2000 + yy if yy <= 50 else 1900 + yy
+    admit_year = 2000 + yy
 
-    prog_info = PROGRAM_MAP.get(prog_code)
-    if prog_info:
-        degree, duration = prog_info
+    result: Dict[str, Optional[object]] = {"campus_name": AMRITA_CAMPUS_NAME}
+    if prog_code in PROGRAM_MAP:
+        degree, duration = PROGRAM_MAP[prog_code]
+        if prog_code == "u4" and dept_code in ("agr", "fsn"):
+            degree = "B.Sc. (4-Yr)"
+        elif prog_code == "p2" and dept_code in ("cse", "aid", "sce"):
+            degree = "M.Tech"
+        elif prog_code == "p2" and dept_code == "asb":
+            degree = "MBA"
+        elif prog_code == "p2" and dept_code == "asd":
+            degree = "M.Sc."
+        elif prog_code == "p2" and dept_code == "cmn":
+            degree = "M.A."
         result["degree"] = degree
         result["graduation_year"] = admit_year + duration
-    elif prog_code.startswith("r"):
-        result["degree"] = "PhD"
+    elif prog_code.startswith(("d", "r")):
+        result["degree"] = "Ph.D."
         result["graduation_year"] = admit_year + 4
 
     if dept_code in DEPT_MAP:

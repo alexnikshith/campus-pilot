@@ -2,55 +2,55 @@ export const AMRITA_CAMPUS_NAME = 'Amrita Vishwa Vidyapeetham, Coimbatore';
 
 const STUDENT_DOMAIN = '@cb.students.amrita.edu';
 const STAFF_DOMAIN = '@cb.amrita.edu';
-const STUDENT_REGEX = /^cb\.[a-z0-9]+(?:\.[a-z0-9]+)*@cb\.students\.amrita\.edu$/;
-const STAFF_REGEX = /^[a-z0-9._%+-]+@cb\.amrita\.edu$/;
-const ROLL_PARSE_REGEX = /^cb\.(?:[a-z]{2,4}\.)?(?<prog>u4|u3|u5|p5|i5|p2|p1|m2|d2|ph|r\d)(?<dept>[a-z]{2,4})(?<yy>\d{2})\d+/;
+
+const VALID_SCHOOLS = ['en', 'sc', 'ag', 'ps', 'mc', 'ah', 'bu'];
 
 const PROGRAM_MAP: Record<string, { degree: string; duration: number }> = {
-  u4: { degree: 'B.Tech', duration: 4 },
-  u3: { degree: 'B.Sc / B.A', duration: 3 },
-  u5: { degree: 'Integrated 5-Yr', duration: 5 },
-  i5: { degree: 'Integrated M.Sc / 5-Yr', duration: 5 },
-  p5: { degree: 'Integrated 5-Yr', duration: 5 },
-  p2: { degree: 'M.Tech / PG', duration: 2 },
-  m2: { degree: 'M.Tech / M.Sc', duration: 2 },
+  u4: { degree: 'B.Tech / UG (4-Yr)', duration: 4 },
+  u3: { degree: 'UG (3-Yr)', duration: 3 },
+  i5: { degree: 'Integrated M.Sc. (5-Yr)', duration: 5 },
+  p5: { degree: 'Integrated (5-Yr)', duration: 5 },
+  u5: { degree: 'Integrated (5-Yr)', duration: 5 },
+  p2: { degree: 'PG (2-Yr)', duration: 2 },
+  m2: { degree: 'PG (2-Yr)', duration: 2 },
   p1: { degree: 'PG Diploma', duration: 1 },
-  d2: { degree: 'PhD', duration: 4 },
-  ph: { degree: 'PhD', duration: 4 },
 };
 
 const DEPT_MAP: Record<string, string> = {
-  cse: 'Computer Science and Engineering',
-  cs: 'Computer Science',
+  aee: 'Aerospace Engineering',
+  aid: 'Artificial Intelligence and Data Science',
   aie: 'Artificial Intelligence and Engineering',
-  ai: 'Artificial Intelligence',
-  ds: 'Data Science',
-  cys: 'Cybersecurity',
-  cyb: 'Cybersecurity',
+  are: 'Automation and Robotics',
+  che: 'Chemical Engineering',
+  cvl: 'Civil Engineering',
+  cse: 'Computer Science and Engineering',
+  cys: 'Cyber Security',
   cce: 'Computer and Communication Engineering',
   ece: 'Electronics and Communication Engineering',
   eee: 'Electrical and Electronics Engineering',
+  elc: 'Electrical and Computer Engineering',
   eac: 'Electronics and Computer Engineering',
-  me: 'Mechanical Engineering',
   mee: 'Mechanical Engineering',
-  ce: 'Civil Engineering',
-  cie: 'Civil Engineering',
-  che: 'Chemical Engineering',
-  are: 'Aerospace Engineering',
-  aer: 'Aerospace Engineering',
-  ra: 'Robotics and Automation',
-  rae: 'Robotics and Automation',
-  phy: 'Physics',
+  agr: 'Agriculture',
+  fsn: 'Food Science and Nutrition',
+  mac: 'Mass Communication',
+  cmn: 'Communication',
   mat: 'Mathematics',
-  chm: 'Chemistry',
-  mba: 'Business Administration',
-  bus: 'Management',
-  mca: 'Computer Applications',
-  bca: 'Computer Applications',
-  com: 'Commerce',
-  eng: 'English',
-  law: 'Law',
+  das: 'Data Science',
+  phy: 'Physics',
+  sce: 'Structural and Construction Engineering',
+  asb: 'MBA (Amrita School of Business)',
+  asd: 'M.Sc. Data Science',
 };
+
+const SCHOOL_ALT = VALID_SCHOOLS.join('|');
+const PROG_ALT = 'u4|u3|i5|p5|u5|p2|m2|p1|d[0-9]|r[0-9]';
+const DEPT_ALT = Object.keys(DEPT_MAP).sort((a, b) => b.length - a.length).join('|');
+
+const STRICT_STUDENT_REGEX = new RegExp(
+  `^cb\\.(?<school>${SCHOOL_ALT})\\.(?<prog>${PROG_ALT})(?<dept>${DEPT_ALT})(?<yy>\\d{2})(?<roll>\\d{3})@cb\\.students\\.amrita\\.edu$`
+);
+const STAFF_REGEX = /^[a-z0-9._%+-]+@cb\.amrita\.edu$/;
 
 export interface ParsedAmritaEmail {
   campusName: string;
@@ -63,12 +63,18 @@ export function validateAmritaEmail(email: string): { valid: boolean; error?: st
   const normalized = email.trim().toLowerCase();
   if (!normalized) return { valid: false, error: 'Email address is required' };
   if (normalized.endsWith(STUDENT_DOMAIN)) {
-    return STUDENT_REGEX.test(normalized)
-      ? { valid: true }
-      : {
-          valid: false,
-          error: 'Use your official Amrita Coimbatore roll email (e.g., cb.sc.u4cse23620@cb.students.amrita.edu)',
-        };
+    const match = normalized.match(STRICT_STUDENT_REGEX);
+    if (!match || !match.groups) {
+      return {
+        valid: false,
+        error: 'Invalid Amrita Coimbatore roll email (e.g., cb.en.u4cse23001@cb.students.amrita.edu).',
+      };
+    }
+    const yy = Number(match.groups.yy);
+    if (yy < 15 || yy > 35) {
+      return { valid: false, error: 'Invalid admission year in roll number.' };
+    }
+    return { valid: true };
   }
   if (normalized.endsWith(STAFF_DOMAIN)) {
     return STAFF_REGEX.test(normalized)
@@ -77,32 +83,37 @@ export function validateAmritaEmail(email: string): { valid: boolean; error?: st
   }
   return {
     valid: false,
-    error: 'Only official Amrita Coimbatore emails (cb...@cb.students.amrita.edu or @cb.amrita.edu) are allowed.',
+    error: 'Only official Amrita Coimbatore emails (@cb.students.amrita.edu or @cb.amrita.edu) are allowed.',
   };
 }
 
 export function parseAmritaEmail(email: string): ParsedAmritaEmail | null {
   const normalized = email.trim().toLowerCase();
-  if (!normalized.endsWith(STUDENT_DOMAIN) && !normalized.endsWith(STAFF_DOMAIN)) {
-    return null;
+  if (normalized.endsWith(STAFF_DOMAIN) && STAFF_REGEX.test(normalized)) {
+    return { campusName: AMRITA_CAMPUS_NAME };
   }
-  const result: ParsedAmritaEmail = { campusName: AMRITA_CAMPUS_NAME };
-  const local = normalized.split('@')[0] || '';
-  const match = local.match(ROLL_PARSE_REGEX);
-  if (!match || !match.groups) return result;
+  const match = normalized.match(STRICT_STUDENT_REGEX);
+  if (!match || !match.groups) return null;
 
   const { prog, dept, yy } = match.groups;
-  const numYy = Number(yy);
-  const admitYear = numYy <= 50 ? 2000 + numYy : 1900 + numYy;
+  const admitYear = 2000 + Number(yy);
+  const result: ParsedAmritaEmail = { campusName: AMRITA_CAMPUS_NAME };
 
-  const progInfo = PROGRAM_MAP[prog];
-  if (progInfo) {
-    result.degree = progInfo.degree;
-    result.graduationYear = admitYear + progInfo.duration;
-  } else if (prog.startsWith('r')) {
-    result.degree = 'PhD';
+  if (PROGRAM_MAP[prog]) {
+    let degree = PROGRAM_MAP[prog].degree;
+    const duration = PROGRAM_MAP[prog].duration;
+    if (prog === 'u4' && (dept === 'agr' || dept === 'fsn')) degree = 'B.Sc. (4-Yr)';
+    else if (prog === 'p2' && (dept === 'cse' || dept === 'aid' || dept === 'sce')) degree = 'M.Tech';
+    else if (prog === 'p2' && dept === 'asb') degree = 'MBA';
+    else if (prog === 'p2' && dept === 'asd') degree = 'M.Sc.';
+    else if (prog === 'p2' && dept === 'cmn') degree = 'M.A.';
+    result.degree = degree;
+    result.graduationYear = admitYear + duration;
+  } else if (prog.startsWith('d') || prog.startsWith('r')) {
+    result.degree = 'Ph.D.';
     result.graduationYear = admitYear + 4;
   }
+
   if (DEPT_MAP[dept]) {
     result.branch = DEPT_MAP[dept];
   }
