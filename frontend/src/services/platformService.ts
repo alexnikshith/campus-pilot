@@ -726,25 +726,63 @@ export const lostFoundService = {
 export interface CalendarEventRecord {
   id: string;
   source_id: number;
-  source_type: 'club_event' | 'opportunity' | 'study_task';
+  source_type: 'tech' | 'cultural' | 'campus' | 'club_event' | 'opportunity' | 'study_task';
+  is_official?: boolean;
   title: string;
   description: string;
   date: string;
   raw_date: string;
+  event_time?: string;
   location: string;
+  organizer?: string;
+  registration_url?: string;
   badge: string;
   rsvp_count?: number;
   has_rsvped?: boolean;
+  can_delete?: boolean;
   link: string;
 }
 
 export const calendarService = {
-  async listEvents(): Promise<CalendarEventRecord[]> {
-    const res = await apiClient.get<ApiResponse<CalendarEventRecord[]>>('/calendar/events');
+  async listEvents(options?: { includeStudy?: boolean; includeDeadlines?: boolean }): Promise<CalendarEventRecord[]> {
+    const res = await apiClient.get<ApiResponse<CalendarEventRecord[]>>('/calendar/events', {
+      params: {
+        include_study: options?.includeStudy ?? false,
+        include_deadlines: options?.includeDeadlines ?? false,
+      },
+    });
     return res.data.data;
   },
-  async downloadIcs(): Promise<void> {
-    const res = await apiClient.get('/calendar/export.ics', { responseType: 'blob' });
+  async createCampusEvent(payload: {
+    event_category: 'tech' | 'cultural' | 'campus';
+    title: string;
+    description: string;
+    event_date: string;
+    event_time?: string;
+    venue: string;
+    organizer?: string;
+    registration_url?: string;
+  }): Promise<any> {
+    const res = await apiClient.post<ApiResponse<any>>('/calendar/events', payload);
+    return res.data.data;
+  },
+  async toggleCampusRsvp(eventId: number): Promise<{ event_id: number; is_rsvped: boolean; rsvp_count: number }> {
+    const res = await apiClient.post<ApiResponse<{ event_id: number; is_rsvped: boolean; rsvp_count: number }>>(
+      `/calendar/events/${eventId}/rsvp`
+    );
+    return res.data.data;
+  },
+  async deleteCampusEvent(eventId: number): Promise<void> {
+    await apiClient.delete(`/calendar/events/${eventId}`);
+  },
+  async downloadIcs(options?: { includeStudy?: boolean; includeDeadlines?: boolean }): Promise<void> {
+    const res = await apiClient.get('/calendar/export.ics', {
+      params: {
+        include_study: options?.includeStudy ?? false,
+        include_deadlines: options?.includeDeadlines ?? false,
+      },
+      responseType: 'blob',
+    });
     const url = window.URL.createObjectURL(new Blob([res.data], { type: 'text/calendar' }));
     const a = document.createElement('a');
     a.href = url;
