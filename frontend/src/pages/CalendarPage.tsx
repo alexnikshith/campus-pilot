@@ -16,6 +16,13 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { CalendarEventRecord, calendarService, communityService } from '../services/platformService';
 
+const normalizeExternalUrl = (raw?: string) => {
+  const url = (raw || '').trim();
+  if (!url) return '';
+  if (/^https?:\/\//i.test(url)) return url;
+  return `https://${url}`;
+};
+
 export const CalendarPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -106,7 +113,7 @@ export const CalendarPage: React.FC = () => {
         event_time: fTime.trim() || undefined,
         venue: fVenue.trim() || 'Main Auditorium',
         organizer: fOrganizer.trim() || undefined,
-        registration_url: fUrl.trim() || undefined,
+        registration_url: normalizeExternalUrl(fUrl) || undefined,
       });
       setShowCreate(false);
       setFTitle('');
@@ -350,7 +357,7 @@ export const CalendarPage: React.FC = () => {
 
                           {ev.registration_url ? (
                             <a
-                              href={ev.registration_url}
+                              href={normalizeExternalUrl(ev.registration_url)}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1 text-xs font-semibold text-brand-400 hover:underline"

@@ -45,6 +45,15 @@ class CampusEventCreateRequest(BaseModel):
     registration_url: Optional[str] = Field(default=None, max_length=300)
 
 
+def _normalize_url(raw: Optional[str]) -> Optional[str]:
+    url = (raw or "").strip()
+    if not url:
+        return None
+    if not url.lower().startswith(("http://", "https://")):
+        url = f"https://{url}"
+    return url
+
+
 def _safe_iso_date(val) -> str:
     if not val:
         return ""
@@ -91,7 +100,7 @@ def _collect_events(
                 "event_time": ev.event_time or "",
                 "location": ev.venue,
                 "organizer": ev.organizer or "Amrita Campus",
-                "registration_url": ev.registration_url or "",
+                "registration_url": _normalize_url(ev.registration_url) or "",
                 "badge": f"{ev.event_category.title()} Event",
                 "rsvp_count": rsvp_counts.get(ev.id, 0),
                 "has_rsvped": ev.id in user_rsvps,
@@ -234,7 +243,7 @@ def create_campus_event(
         event_time=(payload.event_time or "").strip() or None,
         venue=payload.venue.strip(),
         organizer=(payload.organizer or current_user.full_name).strip(),
-        registration_url=(payload.registration_url or "").strip() or None,
+        registration_url=_normalize_url(payload.registration_url),
     )
     db.add(ev)
     db.commit()
