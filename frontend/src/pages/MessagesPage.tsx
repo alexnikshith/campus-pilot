@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
   Check,
   CheckCheck,
@@ -24,7 +24,6 @@ import {
 
 export const MessagesPage: React.FC = () => {
   const { user } = useAuth();
-  const navigate = useNavigate();
   const { success: toastSuccess, error: toastError } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const isDemo = Boolean(user?.email?.toLowerCase().endsWith('@campuspilot.demo'));
@@ -101,7 +100,7 @@ export const MessagesPage: React.FC = () => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length]);
 
-  // Pressing Esc closes active modal/edit first, otherwise goes back to the previous page
+  // Pressing Esc closes modal/edit first, or exits the active chat back to the Messages lobby
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
@@ -114,11 +113,16 @@ export const MessagesPage: React.FC = () => {
         setEditingText('');
         return;
       }
-      navigate(-1);
+      if (activePartnerId !== null) {
+        setActivePartnerId(null);
+        setMessages([]);
+        setContextLabel('');
+        setSearchParams({});
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [confirmDeleteChat, editingMsgId, navigate]);
+  }, [confirmDeleteChat, editingMsgId, activePartnerId, setSearchParams]);
 
   const selectPartner = (partnerId: number) => {
     setActivePartnerId(partnerId);
