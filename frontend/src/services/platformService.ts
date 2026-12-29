@@ -623,6 +623,26 @@ export const adminService = {
   }): Promise<void> {
     await apiClient.post('/admin/questions', payload);
   },
+  async getAnalytics(): Promise<{
+    branch_readiness: { branch: string; students: number; avg_score: number }[];
+    role_breakdown: { role: string; count: number }[];
+    ticket_breakdown: { status: string; count: number }[];
+    funnel: { registered: number; assessed: number; resume_scanned: number; interviewed: number; applied: number };
+  }> {
+    const res = await apiClient.get<ApiResponse<any>>('/admin/analytics');
+    return res.data.data;
+  },
+  async exportCsv(dataset: 'users' | 'tickets' | 'opportunities'): Promise<void> {
+    const res = await apiClient.get(`/admin/export/${dataset}`, { responseType: 'blob' });
+    const url = window.URL.createObjectURL(new Blob([res.data], { type: 'text/csv;charset=utf-8;' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `campuspilot-${dataset}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+  },
 };
 
 export const dashboardService = {
@@ -659,5 +679,126 @@ export const notificationService = {
   },
   async clearAll(): Promise<void> {
     await apiClient.delete('/notifications');
+  },
+};
+
+export interface LostFoundItemRecord {
+  id: number;
+  reporter_id: number;
+  reporter_name: string;
+  campus_name: string;
+  item_type: 'lost' | 'found' | 'notice';
+  category: string;
+  title: string;
+  description: string;
+  location: string;
+  contact_info?: string | null;
+  status: 'open' | 'claimed' | 'resolved';
+  can_manage: boolean;
+  created_at: string;
+}
+
+export const lostFoundService = {
+  async list(params?: { item_type?: string; status?: string; search?: string }): Promise<LostFoundItemRecord[]> {
+    const res = await apiClient.get<ApiResponse<LostFoundItemRecord[]>>('/lost-found', { params });
+    return res.data.data;
+  },
+  async create(payload: {
+    item_type: 'lost' | 'found' | 'notice';
+    category: string;
+    title: string;
+    description: string;
+    location: string;
+    contact_info?: string;
+  }): Promise<LostFoundItemRecord> {
+    const res = await apiClient.post<ApiResponse<LostFoundItemRecord>>('/lost-found', payload);
+    return res.data.data;
+  },
+  async updateStatus(id: number, status: 'open' | 'claimed' | 'resolved'): Promise<LostFoundItemRecord> {
+    const res = await apiClient.patch<ApiResponse<LostFoundItemRecord>>(`/lost-found/${id}/status`, { status });
+    return res.data.data;
+  },
+  async remove(id: number): Promise<void> {
+    await apiClient.delete(`/lost-found/${id}`);
+  },
+};
+
+export interface CalendarEventRecord {
+  id: string;
+  source_id: number;
+  source_type: 'club_event' | 'opportunity' | 'study_task';
+  title: string;
+  description: string;
+  date: string;
+  raw_date: string;
+  location: string;
+  badge: string;
+  rsvp_count?: number;
+  has_rsvped?: boolean;
+  link: string;
+}
+
+export const calendarService = {
+  async listEvents(): Promise<CalendarEventRecord[]> {
+    const res = await apiClient.get<ApiResponse<CalendarEventRecord[]>>('/calendar/events');
+    return res.data.data;
+  },
+  async downloadIcs(): Promise<void> {
+    const res = await apiClient.get('/calendar/export.ics', { responseType: 'blob' });
+    const url = window.URL.createObjectURL(new Blob([res.data], { type: 'text/calendar' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'amrita-campus-pilot.ics';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+  },
+};
+
+export interface DMConversationRecord {
+  partner_id: number;
+  partner_name: string;
+  partner_role: string;
+  last_message: string;
+  last_context?: string | null;
+  last_at: string;
+  unread_count: number;
+}
+
+export interface DMMessageRecord {
+  id: number;
+  sender_id: number;
+  recipient_id: number;
+  subject_context?: string | null;
+  body: string;
+  is_read: boolean;
+  is_mine: boolean;
+  created_at: string;
+}
+
+export interface DMContactRecord {
+  id: number;
+  full_name: string;
+  role: string;
+  campus_name: string;
+}
+
+export const messagesService = {
+  async listConversations(): Promise<DMConversationRecord[]> {
+    const res = await apiClient.get<ApiResponse<DMConversationRecord[]>>('/messages/conversations');
+    return res.data.data;
+  },
+  async listContacts(): Promise<DMContactRecord[]> {
+    const res = await apiClient.get<ApiResponse<DMContactRecord[]>>('/messages/contacts');
+    return res.data.data;
+  },
+  async getThread(partnerId: number): Promise<DMMessageRecord[]> {
+    const res = await apiClient.get<ApiResponse<DMMessageRecord[]>>(`/messages/thread/${partnerId}`);
+    return res.data.data;
+  },
+  async send(payload: { recipient_id: number; body: string; subject_context?: string }): Promise<DMMessageRecord> {
+    const res = await apiClient.post<ApiResponse<DMMessageRecord>>('/messages/send', payload);
+    return res.data.data;
   },
 };

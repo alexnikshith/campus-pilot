@@ -16,6 +16,9 @@ import {
   MarketplacePage,
   CommunityPage,
   HostelPage,
+  LostFoundPage,
+  CalendarPage,
+  MessagesPage,
   ProfilePage,
   AdminPage,
   NotFoundPage,
@@ -68,6 +71,9 @@ export const AppRoutes: React.FC = () => {
         <Route path="/marketplace" element={<MarketplacePage />} />
         <Route path="/community" element={<CommunityPage />} />
         <Route path="/hostel" element={<HostelPage />} />
+        <Route path="/lost-found" element={<LostFoundPage />} />
+        <Route path="/calendar" element={<CalendarPage />} />
+        <Route path="/messages" element={<MessagesPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="*" element={<NotFoundPage />} />

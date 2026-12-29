@@ -61,6 +61,12 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobileNav }) => {
         return 'Campus Technical Community';
       case '/hostel':
         return 'Hostel & Facility Services';
+      case '/lost-found':
+        return 'Lost & Found + Notice Board';
+      case '/calendar':
+        return 'Events & Placement Calendar';
+      case '/messages':
+        return 'Direct Campus Messages';
       case '/profile':
         return 'Student Profile & Academic Settings';
       case '/admin':

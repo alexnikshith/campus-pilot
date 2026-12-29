@@ -1,5 +1,8 @@
+import csv
+import io
 from typing import List
 from fastapi import APIRouter, Depends, Query, status
+from fastapi.responses import Response
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
@@ -27,7 +30,7 @@ from app.models.opportunity import ApplicationTracking, Opportunity, SavedOpport
 from app.models.resume import Resume
 from app.models.study_assistant import LectureNote
 from app.models.study_plan import StudyPlan
-from app.models.user import User
+from app.models.user import StudentProfile, User
 from app.schemas.admin import (
     AdminBroadcastRequest,
     AdminQuestionCreateRequest,
@@ -605,4 +608,167 @@ def delete_marketplace_item_admin(
         success=True,
         data={"deleted_id": item_id},
         message="Marketplace listing deleted permanently.",
+    )
+
+
+@router.get("/analytics", response_model=ResponseEnvelope[dict])
+def get_admin_analytics(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["admin", "campus_staff"])),
+):
+    if is_demo_user(current_user):
+        return ResponseEnvelope(
+            success=True,
+            data={
+                "branch_readiness": [
+                    {"branch": "CSE", "students": 420, "avg_score": 78.4},
+                    {"branch": "ECE", "students": 310, "avg_score": 71.2},
+                    {"branch": "EEE", "students": 180, "avg_score": 68.9},
+                    {"branch": "Mechanical", "students": 190, "avg_score": 64.5},
+                    {"branch": "Civil", "students": 120, "avg_score": 62.1},
+                ],
+                "role_breakdown": [
+                    {"role": "student", "count": 1220},
+                    {"role": "campus_staff", "count": 20},
+                    {"role": "admin", "count": 8},
+                ],
+                "ticket_breakdown": [
+                    {"status": "open", "count": 4},
+                    {"status": "in_progress", "count": 3},
+                    {"status": "resolved", "count": 55},
+                ],
+                "funnel": {
+                    "registered": 1220,
+                    "assessed": 860,
+                    "resume_scanned": 912,
+                    "interviewed": 540,
+                    "applied": 730,
+                },
+            },
+            message="Demo analytics retrieved",
+        )
+
+    users = db.scalars(select(User)).all()
+    profiles = {p.user_id: p for p in db.scalars(select(StudentProfile)).all()}
+    attempts = db.scalars(select(AssessmentAttempt).where(AssessmentAttempt.status == "completed")).all()
+    resumes = db.scalars(select(Resume)).all()
+    interviews = db.scalars(select(MockInterview)).all()
+    applications = db.scalars(select(ApplicationTracking)).all()
+    tickets = db.scalars(select(FacilityTicket)).all()
+
+    user_scores: dict = {}
+    for a in attempts:
+        user_scores.setdefault(a.user_id, []).append(float(a.percentage or 0))
+
+    branch_buckets: dict = {}
+    role_counts: dict = {}
+    for u in users:
+        role_counts[u.role] = role_counts.get(u.role, 0) + 1
+        if u.role == "student":
+            prof = profiles.get(u.id)
+            branch = (prof.branch if prof and prof.branch else "Undeclared").strip()
+            b = branch_buckets.setdefault(branch, {"students": 0, "scores": []})
+            b["students"] += 1
+            b["scores"].extend(user_scores.get(u.id, []))
+
+    branch_readiness = sorted(
+        [
+            {
+                "branch": br,
+                "students": val["students"],
+                "avg_score": round(sum(val["scores"]) / len(val["scores"]), 1) if val["scores"] else 0.0,
+            }
+            for br, val in branch_buckets.items()
+        ],
+        key=lambda x: x["avg_score"],
+        reverse=True,
+    )
+
+    ticket_counts: dict = {}
+    for t in tickets:
+        ticket_counts[t.status] = ticket_counts.get(t.status, 0) + 1
+
+    return ResponseEnvelope(
+        success=True,
+        data={
+            "branch_readiness": branch_readiness,
+            "role_breakdown": [{"role": r, "count": c} for r, c in role_counts.items()],
+            "ticket_breakdown": [{"status": s, "count": c} for s, c in ticket_counts.items()],
+            "funnel": {
+                "registered": sum(1 for u in users if u.role == "student"),
+                "assessed": len({a.user_id for a in attempts}),
+                "resume_scanned": len({r.user_id for r in resumes}),
+                "interviewed": len({m.user_id for m in interviews}),
+                "applied": len({ap.user_id for ap in applications}),
+            },
+        },
+        message="Admin analytics retrieved",
+    )
+
+
+@router.get("/export/{dataset}")
+def export_admin_csv(
+    dataset: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["admin", "campus_staff"])),
+):
+    ensure_not_demo(current_user)
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+
+    if dataset == "users":
+        writer.writerow(["ID", "Full Name", "Email", "Role", "Campus", "Branch", "CGPA", "Active", "Joined"])
+        profiles = {p.user_id: p for p in db.scalars(select(StudentProfile)).all()}
+        for u in db.scalars(select(User).order_by(User.id.asc())).all():
+            if u.email.lower().endswith("@campuspilot.demo"):
+                continue
+            p = profiles.get(u.id)
+            writer.writerow([
+                u.id,
+                u.full_name,
+                u.email,
+                u.role,
+                u.campus_name,
+                p.branch if p else "",
+                float(p.cgpa) if p and p.cgpa is not None else "",
+                "Yes" if u.is_active else "No",
+                u.created_at.strftime("%Y-%m-%d") if u.created_at else "",
+            ])
+        filename = "campuspilot-users.csv"
+    elif dataset == "tickets":
+        writer.writerow(["ID", "Title", "Area", "Block", "Room", "Category", "Urgency", "Status", "Created"])
+        for t in db.scalars(select(FacilityTicket).order_by(FacilityTicket.created_at.desc())).all():
+            writer.writerow([
+                t.id,
+                t.title,
+                t.facility_area,
+                t.block_or_building,
+                t.room_or_location,
+                t.issue_category,
+                t.urgency,
+                t.status,
+                t.created_at.strftime("%Y-%m-%d %H:%M") if t.created_at else "",
+            ])
+        filename = "campuspilot-tickets.csv"
+    elif dataset == "opportunities":
+        writer.writerow(["ID", "Company", "Title", "Category", "Location", "Status", "URL", "Deadline"])
+        for o in db.scalars(select(Opportunity).order_by(Opportunity.id.desc())).all():
+            writer.writerow([
+                o.id,
+                o.company_name,
+                o.job_title,
+                o.category,
+                o.location,
+                o.verification_status,
+                o.application_url,
+                o.deadline.strftime("%Y-%m-%d") if o.deadline else "",
+            ])
+        filename = "campuspilot-opportunities.csv"
+    else:
+        raise BadRequestException("Unsupported export dataset. Choose users, tickets, or opportunities.")
+
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

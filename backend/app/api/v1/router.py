@@ -16,6 +16,9 @@ from app.api.v1.routes import (
     facility,
     admin,
     notifications,
+    lost_found,
+    calendar,
+    messages,
 )
 
 api_v1_router = APIRouter()
@@ -36,3 +39,6 @@ api_v1_router.include_router(facility.router)
 api_v1_router.include_router(admin.router)
 api_v1_router.include_router(admin.dashboard_router)
 api_v1_router.include_router(notifications.router)
+api_v1_router.include_router(lost_found.router)
+api_v1_router.include_router(calendar.router)
+api_v1_router.include_router(messages.router)

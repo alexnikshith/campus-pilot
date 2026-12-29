@@ -17,6 +17,9 @@ import {
   ShieldCheck,
   User,
   LogOut,
+  PackageSearch,
+  CalendarDays,
+  MessageSquare,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { cn } from '../../lib/utils';
@@ -57,6 +60,9 @@ export const MobileNav: React.FC<MobileNavProps> = ({ isOpen, onClose }) => {
     { name: 'Opportunity Hub', href: '/opportunities', icon: Briefcase },
     { name: 'Campus Marketplace', href: '/marketplace', icon: ShoppingBag },
     { name: 'Campus Community', href: '/community', icon: Users },
+    { name: 'Lost & Found', href: '/lost-found', icon: PackageSearch },
+    { name: 'Events Calendar', href: '/calendar', icon: CalendarDays },
+    { name: 'Direct Messages', href: '/messages', icon: MessageSquare },
     { name: 'Hostel & Facilities', href: '/hostel', icon: Wrench },
   ];
 

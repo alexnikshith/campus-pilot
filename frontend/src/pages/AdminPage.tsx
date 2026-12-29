@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  BarChart3,
   Briefcase,
   Database,
+  Download,
   HelpCircle,
   Megaphone,
   Plus,
@@ -36,7 +38,7 @@ const SUBJECTS = [
   'EEE & Power Systems',
 ];
 
-type AdminTab = 'overview' | 'announcements' | 'tickets' | 'marketplace' | 'opportunities' | 'questions';
+type AdminTab = 'overview' | 'analytics' | 'announcements' | 'tickets' | 'marketplace' | 'opportunities' | 'questions';
 
 export const AdminPage: React.FC = () => {
   const { user } = useAuth();
@@ -56,6 +58,13 @@ export const AdminPage: React.FC = () => {
   const [opportunities, setOpportunities] = useState<OpportunityRecord[]>([]);
   const [tickets, setTickets] = useState<any[]>([]);
   const [broadcasts, setBroadcasts] = useState<any[]>([]);
+  const [analytics, setAnalytics] = useState<{
+    branch_readiness: { branch: string; students: number; avg_score: number }[];
+    role_breakdown: { role: string; count: number }[];
+    ticket_breakdown: { status: string; count: number }[];
+    funnel: { registered: number; assessed: number; resume_scanned: number; interviewed: number; applied: number };
+  } | null>(null);
+  const [exportingCsv, setExportingCsv] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   // Broadcast announcement state
@@ -83,13 +92,14 @@ export const AdminPage: React.FC = () => {
     if (!allowed) return;
     setLoading(true);
     try {
-      const [st, us, mk, opps, tks, bcs] = await Promise.all([
+      const [st, us, mk, opps, tks, bcs, an] = await Promise.all([
         adminService.getStats(),
         adminService.getUsers(),
         adminService.getMarketplaceQueue(),
         opportunityService.list().catch(() => []),
         adminService.getTickets().catch(() => []),
         isFullAdmin ? adminService.getBroadcasts().catch(() => []) : Promise.resolve([]),
+        adminService.getAnalytics().catch(() => null),
       ]);
       setStats(st);
       setUsers(us);
@@ -97,6 +107,7 @@ export const AdminPage: React.FC = () => {
       setOpportunities(opps);
       setTickets(tks);
       setBroadcasts(bcs);
+      setAnalytics(an);
     } catch {
       toastError('Failed to load admin console metrics.');
     } finally {
@@ -242,6 +253,7 @@ export const AdminPage: React.FC = () => {
 
   const tabs: { id: AdminTab; label: string }[] = [
     { id: 'overview', label: `Hierarchy & Users (${users.length})` },
+    { id: 'analytics', label: 'Analytics & CSV' },
     ...(isFullAdmin ? [{ id: 'announcements' as AdminTab, label: `Broadcasts (${broadcasts.length})` }] : []),
     { id: 'tickets', label: `Facility Tickets (${tickets.length})` },
     { id: 'marketplace', label: `Marketplace (${items.length})` },
@@ -440,6 +452,118 @@ export const AdminPage: React.FC = () => {
             </CardContent>
           </Card>
         </>
+      ) : tab === 'analytics' ? (
+        <div className="space-y-4">
+          {/* 1-Click CSV Export Center */}
+          <Card>
+            <CardContent className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+                  <Download className="w-4 h-4 text-brand-400" /> TPO Data Export (CSV)
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Download clean spreadsheet reports for placement cell audits and reviews.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {(['users', 'tickets', 'opportunities'] as const).map((ds) => (
+                  <Button
+                    key={ds}
+                    variant="outline"
+                    size="sm"
+                    isLoading={exportingCsv === ds}
+                    leftIcon={<Download className="w-3.5 h-3.5" />}
+                    onClick={async () => {
+                      setExportingCsv(ds);
+                      try {
+                        await adminService.exportCsv(ds);
+                        toastSuccess(`Exported campuspilot-${ds}.csv`);
+                      } catch (err: any) {
+                        toastError(err?.message || 'Export blocked (disabled in Demo Mode).');
+                      } finally {
+                        setExportingCsv(null);
+                      }
+                    }}
+                  >
+                    Export {ds.charAt(0).toUpperCase() + ds.slice(1)}
+                  </Button>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Branch-wise Readiness */}
+            <Card>
+              <CardContent className="p-5 space-y-3">
+                <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+                  <BarChart3 className="w-4 h-4 text-brand-400" /> Branch-Wise Readiness Score
+                </h3>
+                {!analytics || analytics.branch_readiness.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-6 text-center">No branch data recorded yet.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {analytics.branch_readiness.map((b) => (
+                      <div key={b.branch} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-semibold text-slate-100">{b.branch}</span>
+                          <span className="text-slate-400">
+                            {b.students} students • <strong className="text-brand-400">{b.avg_score}%</strong>
+                          </span>
+                        </div>
+                        <div className="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-brand-400 rounded-full transition-all duration-300"
+                            style={{ width: `${Math.min(100, Math.max(2, b.avg_score))}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Placement Funnel */}
+            <Card>
+              <CardContent className="p-5 space-y-3">
+                <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+                  <Database className="w-4 h-4 text-brand-400" /> Campus Placement Funnel
+                </h3>
+                {!analytics ? (
+                  <p className="text-xs text-slate-400 py-6 text-center">No funnel metrics yet.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {[
+                      { label: 'Registered Students', val: analytics.funnel.registered },
+                      { label: 'Completed Assessments', val: analytics.funnel.assessed },
+                      { label: 'Resumes Scanned', val: analytics.funnel.resume_scanned },
+                      { label: 'Mock Interviews Taken', val: analytics.funnel.interviewed },
+                      { label: 'Active Job Trackers', val: analytics.funnel.applied },
+                    ].map((row) => {
+                      const base = Math.max(1, analytics.funnel.registered);
+                      const pct = Math.min(100, Math.round((row.val / base) * 100));
+                      return (
+                        <div key={row.label} className="space-y-1">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-medium text-slate-200">{row.label}</span>
+                            <span className="font-bold text-slate-100">{row.val} <span className="text-slate-400 font-normal">({pct}%)</span></span>
+                          </div>
+                          <div className="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-emerald-500 rounded-full transition-all duration-300"
+                              style={{ width: `${Math.max(row.val > 0 ? 3 : 0, pct)}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
       ) : tab === 'announcements' && isFullAdmin ? (
         <div className="space-y-4">
           <Card>

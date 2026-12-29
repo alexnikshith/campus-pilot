@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Building2,
   Check,
   Clock,
   Copy,
   Mail,
+  MessageSquare,
   Phone,
   Plus,
   RefreshCw,
@@ -28,6 +30,7 @@ const formatLabel = (val: string) =>
 
 export const MarketplacePage: React.FC = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const { success: toastSuccess, error: toastError } = useToast();
 
   const [tab, setTab] = useState<'browse' | 'mine'>('browse');
@@ -399,18 +402,34 @@ export const MarketplacePage: React.FC = () => {
           title={selectedItem.title}
           description={`${formatLabel(selectedItem.category)} • Posted ${new Date(selectedItem.created_at).toLocaleString()}`}
           footer={
-            <div className="flex items-center justify-between w-full">
+            <div className="flex flex-wrap items-center justify-between gap-2 w-full">
               <Button variant="outline" size="sm" onClick={() => setSelectedItem(null)}>
                 Close
               </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                leftIcon={copiedId === selectedItem.id ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                onClick={() => handleCopyContact(selectedItem)}
-              >
-                {copiedId === selectedItem.id ? 'Contact Copied' : 'Copy Seller Contact'}
-              </Button>
+              <div className="flex items-center gap-2">
+                {String(selectedItem.seller_id) !== String(user?.id) && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    leftIcon={<MessageSquare className="w-4 h-4" />}
+                    onClick={() => {
+                      const target = selectedItem;
+                      setSelectedItem(null);
+                      navigate(`/messages?partner=${target.seller_id}&context=${encodeURIComponent(target.title)}`);
+                    }}
+                  >
+                    Message Seller
+                  </Button>
+                )}
+                <Button
+                  variant="primary"
+                  size="sm"
+                  leftIcon={copiedId === selectedItem.id ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                  onClick={() => handleCopyContact(selectedItem)}
+                >
+                  {copiedId === selectedItem.id ? 'Contact Copied' : 'Copy Seller Contact'}
+                </Button>
+              </div>
             </div>
           }
         >
