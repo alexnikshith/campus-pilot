@@ -801,4 +801,14 @@ export const messagesService = {
     const res = await apiClient.post<ApiResponse<DMMessageRecord>>('/messages/send', payload);
     return res.data.data;
   },
+  async editMessage(messageId: number, body: string): Promise<DMMessageRecord> {
+    const res = await apiClient.patch<ApiResponse<DMMessageRecord>>(`/messages/${messageId}`, { body });
+    return res.data.data;
+  },
+  async deleteMessage(messageId: number): Promise<void> {
+    await apiClient.delete(`/messages/${messageId}`);
+  },
+  async deleteThread(partnerId: number): Promise<void> {
+    await apiClient.delete(`/messages/thread/${partnerId}`);
+  },
 };

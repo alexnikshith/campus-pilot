@@ -1,7 +1,18 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { MessageSquare, Send, User } from 'lucide-react';
-import { Badge, Button, Card, CardContent, Skeleton } from '../components/ui';
+import {
+  Check,
+  CheckCheck,
+  Copy,
+  MessageSquare,
+  Pencil,
+  Search,
+  Send,
+  Trash2,
+  User,
+  X,
+} from 'lucide-react';
+import { Badge, Button, Card, CardContent, Modal, Skeleton } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
@@ -13,12 +24,13 @@ import {
 
 export const MessagesPage: React.FC = () => {
   const { user } = useAuth();
-  const { error: toastError } = useToast();
+  const { success: toastSuccess, error: toastError } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const isDemo = Boolean(user?.email?.toLowerCase().endsWith('@campuspilot.demo'));
 
   const [conversations, setConversations] = useState<DMConversationRecord[]>([]);
   const [contacts, setContacts] = useState<DMContactRecord[]>([]);
+  const [convSearch, setConvSearch] = useState('');
   const [activePartnerId, setActivePartnerId] = useState<number | null>(() => {
     const p = Number(searchParams.get('partner'));
     return Number.isFinite(p) && p > 0 ? p : null;
@@ -28,6 +40,14 @@ export const MessagesPage: React.FC = () => {
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+
+  // Edit / Delete states
+  const [editingMsgId, setEditingMsgId] = useState<number | null>(null);
+  const [editingText, setEditingText] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [confirmDeleteChat, setConfirmDeleteChat] = useState(false);
+  const [deletingChat, setDeletingChat] = useState(false);
+
   const endRef = useRef<HTMLDivElement>(null);
 
   const loadSidebar = useCallback(async () => {
@@ -60,6 +80,7 @@ export const MessagesPage: React.FC = () => {
 
   useEffect(() => {
     if (activePartnerId) {
+      setEditingMsgId(null);
       loadThread(activePartnerId);
     }
   }, [activePartnerId, loadThread]);
@@ -70,14 +91,14 @@ export const MessagesPage: React.FC = () => {
     const id = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return;
       loadSidebar();
-      if (activePartnerId) loadThread(activePartnerId);
+      if (activePartnerId && editingMsgId === null) loadThread(activePartnerId);
     }, 8000);
     return () => window.clearInterval(id);
-  }, [isDemo, activePartnerId, loadSidebar, loadThread]);
+  }, [isDemo, activePartnerId, editingMsgId, loadSidebar, loadThread]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+  }, [messages.length]);
 
   const selectPartner = (partnerId: number) => {
     setActivePartnerId(partnerId);
@@ -105,11 +126,75 @@ export const MessagesPage: React.FC = () => {
     }
   };
 
+  const handleSaveEdit = async (messageId: number) => {
+    const clean = editingText.trim();
+    if (!clean) return;
+    setSavingEdit(true);
+    try {
+      const updated = await messagesService.editMessage(messageId, clean);
+      setMessages((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
+      setEditingMsgId(null);
+      setEditingText('');
+      toastSuccess('Message updated.');
+      loadSidebar();
+    } catch (err: any) {
+      toastError(err?.message || 'Could not edit message.');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleDeleteMessage = async (messageId: number) => {
+    try {
+      await messagesService.deleteMessage(messageId);
+      setMessages((prev) => prev.filter((m) => m.id !== messageId));
+      toastSuccess('Message deleted.');
+      loadSidebar();
+    } catch (err: any) {
+      toastError(err?.message || 'Could not delete message.');
+    }
+  };
+
+  const handleDeleteChat = async () => {
+    if (!activePartnerId) return;
+    setDeletingChat(true);
+    try {
+      await messagesService.deleteThread(activePartnerId);
+      setMessages([]);
+      setConversations((prev) => prev.filter((c) => c.partner_id !== activePartnerId));
+      setConfirmDeleteChat(false);
+      toastSuccess('Chat deleted.');
+      loadSidebar();
+    } catch (err: any) {
+      toastError(err?.message || 'Could not delete chat.');
+    } finally {
+      setDeletingChat(false);
+    }
+  };
+
+  const handleCopy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toastSuccess('Copied message.');
+    } catch {
+      toastError('Could not copy message.');
+    }
+  };
+
   const activePartner =
     contacts.find((c) => c.id === activePartnerId) ||
     conversations
       .map((c) => ({ id: c.partner_id, full_name: c.partner_name, role: c.partner_role, campus_name: '' }))
       .find((c) => c.id === activePartnerId);
+
+  const filteredConversations = conversations.filter((conv) => {
+    const q = convSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      conv.partner_name.toLowerCase().includes(q) ||
+      conv.last_message.toLowerCase().includes(q)
+    );
+  });
 
   return (
     <div className="space-y-5 animate-in fade-in duration-300">
@@ -121,7 +206,7 @@ export const MessagesPage: React.FC = () => {
           <h1 className="text-2xl font-bold text-slate-100 tracking-tight">Direct Campus Messages</h1>
         </div>
         <p className="text-sm text-slate-400">
-          Message marketplace sellers, hackathon team leads, and peers directly — auto-updates every 8 seconds.
+          Private chat with edit, copy, delete message, delete chat, read receipts, and live 8s updates.
         </p>
       </div>
 
@@ -134,7 +219,7 @@ export const MessagesPage: React.FC = () => {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 h-[580px]">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 h-[600px]">
           {/* Conversations & Contacts */}
           <Card className="lg:col-span-4 flex flex-col overflow-hidden">
             <CardContent className="p-4 flex flex-col h-full gap-3 overflow-hidden">
@@ -156,16 +241,26 @@ export const MessagesPage: React.FC = () => {
                 </select>
               </div>
 
+              <div className="relative shrink-0">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  value={convSearch}
+                  onChange={(e) => setConvSearch(e.target.value)}
+                  placeholder="Search conversations..."
+                  className="w-full rounded-xl bg-slate-950 border border-slate-800 pl-8 pr-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-brand-400"
+                />
+              </div>
+
               <div className="flex-1 overflow-y-auto sidebar-scroll space-y-1.5">
                 <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                  Recent Threads ({conversations.length})
+                  Recent Threads ({filteredConversations.length})
                 </p>
                 {loading ? (
                   <Skeleton className="h-16 rounded-xl" />
-                ) : conversations.length === 0 ? (
-                  <p className="text-xs text-slate-400 py-6 text-center">No conversations yet. Select a contact above!</p>
+                ) : filteredConversations.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-6 text-center">No conversations found.</p>
                 ) : (
-                  conversations.map((conv) => (
+                  filteredConversations.map((conv) => (
                     <button
                       key={conv.partner_id}
                       type="button"
@@ -198,44 +293,147 @@ export const MessagesPage: React.FC = () => {
               </div>
             ) : (
               <>
-                <div className="px-4 py-3 bg-white border-b border-slate-800 flex items-center justify-between shrink-0">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-brand-400 text-white flex items-center justify-center font-bold text-xs">
+                <div className="px-4 py-3 bg-white border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-brand-400 text-white flex items-center justify-center font-bold text-xs shrink-0">
                       <User className="w-4 h-4" />
                     </div>
-                    <div>
-                      <p className="text-xs font-bold text-slate-100">{activePartner?.full_name || 'Campus Member'}</p>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-100 truncate">{activePartner?.full_name || 'Campus Member'}</p>
                       <p className="text-[10.5px] text-slate-400 capitalize">{activePartner?.role?.replace('_', ' ') || 'student'}</p>
                     </div>
                   </div>
-                  {contextLabel && <Badge variant="brand">{contextLabel}</Badge>}
+                  <div className="flex items-center gap-2 shrink-0">
+                    {contextLabel && <Badge variant="brand">{contextLabel}</Badge>}
+                    {messages.length > 0 && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        leftIcon={<Trash2 className="w-3.5 h-3.5 text-rose-500" />}
+                        onClick={() => setConfirmDeleteChat(true)}
+                      >
+                        Delete Chat
+                      </Button>
+                    )}
+                  </div>
                 </div>
 
-                <div className="flex-1 overflow-y-auto sidebar-scroll p-4 space-y-2.5">
+                <div className="flex-1 overflow-y-auto sidebar-scroll p-4 space-y-3">
                   {messages.length === 0 ? (
                     <p className="text-xs text-slate-400 text-center py-8">Say hi to start this conversation!</p>
                   ) : (
-                    messages.map((m) => (
-                      <div key={m.id} className={`flex ${m.is_mine ? 'justify-end' : 'justify-start'}`}>
-                        <div
-                          className={`max-w-[75%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
-                            m.is_mine
-                              ? 'bg-brand-400 text-white rounded-tr-sm'
-                              : 'bg-white border border-slate-800 text-slate-100 rounded-tl-sm shadow-xs'
-                          }`}
-                        >
-                          {m.subject_context && (
-                            <span className={`block text-[10px] font-bold mb-0.5 ${m.is_mine ? 'text-white/80' : 'text-brand-400'}`}>
-                              Re: {m.subject_context}
-                            </span>
+                    messages.map((m) => {
+                      const isEditing = editingMsgId === m.id;
+                      const canDelete = m.is_mine || user?.role === 'admin';
+                      return (
+                        <div key={m.id} className={`group flex flex-col ${m.is_mine ? 'items-end' : 'items-start'}`}>
+                          <div
+                            className={`max-w-[78%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
+                              m.is_mine
+                                ? 'bg-brand-400 text-white rounded-tr-sm'
+                                : 'bg-white border border-slate-800 text-slate-100 rounded-tl-sm shadow-xs'
+                            }`}
+                          >
+                            {m.subject_context && (
+                              <span className={`block text-[10px] font-bold mb-0.5 ${m.is_mine ? 'text-white/80' : 'text-brand-400'}`}>
+                                Re: {m.subject_context}
+                              </span>
+                            )}
+
+                            {isEditing ? (
+                              <div className="space-y-1.5 min-w-[200px]">
+                                <input
+                                  value={editingText}
+                                  onChange={(e) => setEditingText(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') handleSaveEdit(m.id);
+                                    if (e.key === 'Escape') {
+                                      setEditingMsgId(null);
+                                      setEditingText('');
+                                    }
+                                  }}
+                                  autoFocus
+                                  className="w-full rounded-lg bg-white text-slate-100 px-2.5 py-1 text-xs focus:outline-none"
+                                />
+                                <div className="flex items-center justify-end gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingMsgId(null);
+                                      setEditingText('');
+                                    }}
+                                    className="px-2 py-0.5 rounded text-[10px] font-semibold bg-white/20 hover:bg-white/30 text-white inline-flex items-center gap-0.5"
+                                  >
+                                    <X className="w-3 h-3" /> Cancel
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={savingEdit || !editingText.trim()}
+                                    onClick={() => handleSaveEdit(m.id)}
+                                    className="px-2 py-0.5 rounded text-[10px] font-semibold bg-white text-brand-400 hover:bg-brand-50 inline-flex items-center gap-0.5 disabled:opacity-50"
+                                  >
+                                    <Check className="w-3 h-3" /> Save
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <p className="whitespace-pre-wrap">{m.body}</p>
+                            )}
+
+                            <div className={`flex items-center gap-1 text-[9.5px] mt-1 ${m.is_mine ? 'justify-end text-white/75' : 'text-slate-400'}`}>
+                              <span>{new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                              {m.is_mine && (
+                                m.is_read ? (
+                                  <CheckCheck className="w-3 h-3 text-emerald-200" aria-label="Seen" />
+                                ) : (
+                                  <Check className="w-3 h-3 text-white/70" aria-label="Sent" />
+                                )
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Message Action Bar (Copy / Edit / Delete) */}
+                          {!isEditing && (
+                            <div className="flex items-center gap-1 mt-1 opacity-70 group-hover:opacity-100 transition-opacity">
+                              <button
+                                type="button"
+                                onClick={() => handleCopy(m.body)}
+                                className="p-1 rounded text-slate-400 hover:text-brand-400 hover:bg-white"
+                                title="Copy message"
+                                aria-label="Copy message"
+                              >
+                                <Copy className="w-3 h-3" />
+                              </button>
+                              {m.is_mine && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingMsgId(m.id);
+                                    setEditingText(m.body);
+                                  }}
+                                  className="p-1 rounded text-slate-400 hover:text-brand-400 hover:bg-white"
+                                  title="Edit message"
+                                  aria-label="Edit message"
+                                >
+                                  <Pencil className="w-3 h-3" />
+                                </button>
+                              )}
+                              {canDelete && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteMessage(m.id)}
+                                  className="p-1 rounded text-slate-400 hover:text-rose-500 hover:bg-rose-50"
+                                  title="Delete message"
+                                  aria-label="Delete message"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              )}
+                            </div>
                           )}
-                          <p className="whitespace-pre-wrap">{m.body}</p>
-                          <span className={`block text-[9.5px] mt-1 ${m.is_mine ? 'text-white/70 text-right' : 'text-slate-400'}`}>
-                            {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                          </span>
                         </div>
-                      </div>
-                    ))
+                      );
+                    })
                   )}
                   <div ref={endRef} />
                 </div>
@@ -255,6 +453,30 @@ export const MessagesPage: React.FC = () => {
             )}
           </Card>
         </div>
+      )}
+
+      {/* Confirm Delete Entire Chat Modal */}
+      {confirmDeleteChat && (
+        <Modal
+          isOpen={true}
+          onClose={() => setConfirmDeleteChat(false)}
+          title="Delete Entire Chat"
+          description="This removes all messages in this conversation permanently."
+          footer={
+            <div className="flex justify-end gap-2 w-full">
+              <Button variant="outline" size="sm" onClick={() => setConfirmDeleteChat(false)}>
+                Cancel
+              </Button>
+              <Button variant="danger" size="sm" isLoading={deletingChat} onClick={handleDeleteChat}>
+                Delete Chat
+              </Button>
+            </div>
+          }
+        >
+          <p className="text-xs text-slate-300 leading-relaxed">
+            Permanently delete your entire conversation with <strong className="text-slate-100">{activePartner?.full_name || 'this user'}</strong>? This cannot be undone.
+          </p>
+        </Modal>
       )}
     </div>
   );

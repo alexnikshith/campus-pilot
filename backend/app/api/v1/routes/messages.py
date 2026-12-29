@@ -1,12 +1,12 @@
 from typing import List, Optional
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, Field
-from sqlalchemy import and_, or_, select, update
+from sqlalchemy import and_, delete, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_active_user
 from app.core.demo import is_demo_user
-from app.core.exceptions import BadRequestException, EntityNotFoundException
+from app.core.exceptions import BadRequestException, EntityNotFoundException, ForbiddenException
 from app.db.session import engine, get_db
 from app.models.message import DirectMessage
 from app.models.user import User
@@ -33,6 +33,10 @@ class SendDirectMessageRequest(BaseModel):
     recipient_id: int
     body: str = Field(min_length=1, max_length=2000)
     subject_context: Optional[str] = Field(default=None, max_length=140)
+
+
+class EditDirectMessageRequest(BaseModel):
+    body: str = Field(min_length=1, max_length=2000)
 
 
 @router.get("/conversations", response_model=ResponseEnvelope[List[dict]])
@@ -210,4 +214,83 @@ def send_direct_message(
             "created_at": msg.created_at.isoformat() if msg.created_at else "",
         },
         message="Message sent",
+    )
+
+
+@router.patch("/{message_id}", response_model=ResponseEnvelope[dict])
+def edit_direct_message(
+    message_id: int,
+    payload: EditDirectMessageRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    _ensure_table()
+    if is_demo_user(current_user):
+        raise ForbiddenException("Editing messages is disabled in Demo Preview Mode.")
+    msg = db.get(DirectMessage, message_id)
+    if not msg:
+        raise EntityNotFoundException("DirectMessage", message_id)
+    if msg.sender_id != current_user.id:
+        raise ForbiddenException("You can only edit your own messages.")
+
+    msg.body = payload.body.strip()
+    db.commit()
+    db.refresh(msg)
+    return ResponseEnvelope(
+        success=True,
+        data={
+            "id": msg.id,
+            "sender_id": msg.sender_id,
+            "recipient_id": msg.recipient_id,
+            "subject_context": msg.subject_context,
+            "body": msg.body,
+            "is_read": msg.is_read,
+            "is_mine": True,
+            "created_at": msg.created_at.isoformat() if msg.created_at else "",
+        },
+        message="Message updated",
+    )
+
+
+@router.delete("/{message_id}", response_model=ResponseEnvelope[dict])
+def delete_direct_message(
+    message_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    _ensure_table()
+    if is_demo_user(current_user):
+        raise ForbiddenException("Deleting messages is disabled in Demo Preview Mode.")
+    msg = db.get(DirectMessage, message_id)
+    if not msg:
+        raise EntityNotFoundException("DirectMessage", message_id)
+    if msg.sender_id != current_user.id and current_user.role != "admin":
+        raise ForbiddenException("You can only delete your own messages.")
+    db.delete(msg)
+    db.commit()
+    return ResponseEnvelope(success=True, data={"deleted_id": message_id}, message="Message deleted")
+
+
+@router.delete("/thread/{partner_id}", response_model=ResponseEnvelope[dict])
+def delete_conversation_thread(
+    partner_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    _ensure_table()
+    if is_demo_user(current_user):
+        raise ForbiddenException("Deleting chats is disabled in Demo Preview Mode.")
+    result = db.execute(
+        delete(DirectMessage).where(
+            or_(
+                and_(DirectMessage.sender_id == current_user.id, DirectMessage.recipient_id == partner_id),
+                and_(DirectMessage.sender_id == partner_id, DirectMessage.recipient_id == current_user.id),
+            )
+        )
+    )
+    db.commit()
+    return ResponseEnvelope(
+        success=True,
+        data={"deleted_count": result.rowcount or 0},
+        message="Conversation deleted",
     )
