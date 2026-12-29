@@ -105,23 +105,26 @@ export const MessagesPage: React.FC = () => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (confirmDeleteChat) {
+        e.preventDefault();
         setConfirmDeleteChat(false);
         return;
       }
       if (editingMsgId !== null) {
+        e.preventDefault();
         setEditingMsgId(null);
         setEditingText('');
         return;
       }
       if (activePartnerId !== null) {
+        e.preventDefault();
         setActivePartnerId(null);
         setMessages([]);
         setContextLabel('');
-        setSearchParams({});
+        setSearchParams({}, { replace: true });
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [confirmDeleteChat, editingMsgId, activePartnerId, setSearchParams]);
 
   const selectPartner = (partnerId: number) => {
